@@ -115,9 +115,12 @@ Double presses arrive as two presses. While the popup is up the pen service drop
   above; then all sixteen, smooth, black at the top, in Greg's photo). Sent every 2 s it flashed now and then; slight
   ghosting after. A redraw of any window replaces them, and the system put its own frame back by itself a few seconds later.
 - In mode 13 Android's own greys reach the frame as pure black and white dots.
+- **In mode 7 (part GC16) Android's own drawing gives real greys**: each band is one or two neighbouring levels lightly mixed,
+  and looks smooth. Live ink with Ink under: no lag, no flash or flicker at pen-up, nothing changed by itself in 20 s. So
+  greys do not need our own frames; the app asks for the mode through the `eink` binder.
 
-## Still to be walked by hand
+## Not yet tried
 
-The hand-over at pen-up · the hole ·
-the side button and the eraser end · the five buttons, in the window
-and in the key filter (`KeyService`, off until turned on in Accessibility).
+Our own drawing matched to the textured pens (1, 6, 20, 22), with Ink under · an area eraser's live look · pens 20 and 22 wider
+than 6 · whether the mode holds after leaving the app and coming back · a full page of Soil's own size and speed.
+

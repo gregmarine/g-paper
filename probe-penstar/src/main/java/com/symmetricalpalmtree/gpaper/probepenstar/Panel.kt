@@ -92,6 +92,13 @@ class Panel private constructor(private val fd: Int, private val map: ByteBuffer
                 from = x; last = v
             }
             say("slot $slot row $y$runs".take(900))
+            // What greys each of the chart's bands is made of, away from its edges.
+            if (slot < 4 && y == height * 3 / 4) say("slot $slot bands " + (0..15).joinToString(" ") { i ->
+                val h = (width - 606) / 16; val n = sortedMapOf<Int, Int>()
+                for (r in y until y + 40) for (x in 606 + i * h + 10 until 606 + (i + 1) * h - 10)
+                    n.merge(map.get(slot * SLOT + r * stride + x).toInt() and 0xff, 1, Int::plus)
+                n.entries.joinToString("/") { "%02x:%d".format(it.key, it.value) }
+            })
         }
     }
 
