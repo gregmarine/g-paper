@@ -69,6 +69,7 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         page.say("key: ${describe(event)}")
+        if (event.action == KeyEvent.ACTION_DOWN) page.pressed(event.keyCode)
         // Kept, as an app of ours would: no volume panel, and Back does not leave. The way out is Exit.
         return true
     }
@@ -97,8 +98,8 @@ class MainActivity : Activity() {
         private val statuses = listOf(0, 1, 4)   // the vendor's own: pen, area eraser, side button
         private val widths = listOf(3, 6, 12, 24, 40)
         private val modes = listOf("7", "8", "9", "12", "13", "14", "15")
-        private var pen = 0; private var width = 1; private var color = 1; private var status = 0
-        private var live = true; private var over = LIFTED; private var areas = 0
+        private var pen = 3; private var width = 1; private var color = 1; private var status = 0
+        private var live = true; private var over = UNDER; private var areas = 0
 
         /** Tap the left half of a control to step back, the right half to step on. */
         private inner class Control(val label: () -> String, val act: (Int) -> Unit)
@@ -129,6 +130,10 @@ class MainActivity : Activity() {
         private var image: Bitmap? = null
         private val log = ArrayDeque<String>()
         private var pressure = ""
+
+        /** The log's lines look alike from one press to the next; the count cannot be missed. */
+        private var presses = 0; private var lastKey = 0
+        fun pressed(code: Int) { presses++; lastKey = code; invalidate(0, 0, getWidth(), writeTop) }
 
         fun say(s: String) {
             Log.i(TAG, s)
@@ -294,6 +299,10 @@ class MainActivity : Activity() {
 
         override fun onDraw(c: Canvas) {
             c.drawColor(Color.WHITE)
+            if (presses > 0) {
+                c.drawText("Press $presses", getWidth() - 262f, rowH * 2 + 40f, text)
+                c.drawText("code $lastKey", getWidth() - 262f, rowH * 2 + 76f, text)
+            }
             image?.let { b ->
                 c.save(); c.clipRect(writing()); c.drawBitmap(b, 0f, 0f, null); c.restore()
             }

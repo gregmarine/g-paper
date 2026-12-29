@@ -85,8 +85,10 @@ MINI's own popup (a hold of button 1) names them: Prev Pg, Next Pg, Back, SysMen
 A window that consumes the volume keys gets no volume panel, and one that consumes Back stays put.
 What a button does is a code in secure settings `hanvon_usercustomkeyN` (4 = N 6, 5 = N 7). The system keeps the
 codes in `isHanvonGlobalCustomKey` and sends the rest to the window in front; the vendor's note app gets its
-toolbar button that way (531, not kept), from a map of its own chosen by package name. So 4 and 5 should reach us
-if set to a code that is not kept: read in the code, not yet tried. The system acts in `interceptKeyBeforeQueueing` and
+toolbar button that way (531, not kept), from a map of its own chosen by package name. So 4 and 5 reach us when set
+to a code that is not kept: tried with FullScrn (531) on 4 and Undo (519) on 5, and every press arrived, at the press, down
+and up together, a hold as one press. The person can set them on MINI's own Quick Button Functions screen, whose Default
+tab covers every app but the vendor's notes and readers. By the code, all its Handwriting and Reading choices are passed on. The system acts in `interceptKeyBeforeQueueing` and
 then drops the event, and the accessibility filter passes such events by, so a key filter should not get them.
 
 Double presses arrive as two presses. While the popup is up the pen service drops our area; it is claimed again after.
