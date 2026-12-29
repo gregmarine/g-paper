@@ -626,6 +626,7 @@ class MainActivity : Activity() {
                 |  at 3 to 80 px. Its ink stays on the glass at pen-up with
                 |  the same stroke beneath it. Every other pen is drawn
                 |  live in the window by the shared base.
+                |  Lasso: the service's own dashed loop.
                 |  Side button and eraser end erase, with any tool.
             """.trimMargin()
             else -> """

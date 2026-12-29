@@ -41,6 +41,9 @@ import kotlin.math.roundToInt
  * widths it is known to take. Any other pen is drawn live in the window by the base, which is
  * slower and exact.
  *
+ * The lassoes' loop is the service's too: it has a dashed line of its own, which the vendor's
+ * note app uses for the same two tools. It is nobody's ink, so it is lifted at every pen-up.
+ *
  * The side button and the eraser end need nothing here: the service inks for neither, and the
  * base erases with both.
  */
@@ -61,6 +64,9 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     /** The window draws the live stroke only where the service is not. */
     override val rendersLiveStrokes: Boolean get() = !contactLive
 
+    /** Likewise a lasso's loop. */
+    override val rendersLiveTrail: Boolean get() = !contactLive
+
     // ── The claimed area ─────────────────────────────────────────────────────
 
     /** One claim on the service, with what it was last told, so nothing is said twice. */
@@ -74,6 +80,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         var hole: Box? = null
         var width = 0
         var inking: Boolean? = null
+        var loop: Boolean? = null
 
         fun open() {
             val panel = PanelMap.toPanel(screen, screenHeight)
@@ -94,8 +101,8 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     /** The area has to be claimed afresh, but a stroke is in it. */
     private var claimStale = false
 
-    /** The pen hovers over host chrome, where a stroke may not start. */
-    private var overChrome = false
+    /** The pen hovers where nothing may be drawn: host chrome, or a selection it would drag. */
+    private var muted = false
 
     private val location = IntArray(2)
 
@@ -158,8 +165,10 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     /** Tell the service about the pen, where that has changed. */
     private fun sync() {
         val c = claim ?: return
-        val inking = tool == Tool.PEN && serviceCanDraw() && !overChrome
-        if (inking) {
+        val loop = tool == Tool.LASSO || tool == Tool.LASSO_ERASER
+        val inking = !muted && (loop || tool == Tool.PEN && serviceCanDraw())
+        if (inking && c.loop != loop) { c.loop = loop; c.tell { setLoop(it, loop) } }
+        if (inking && !loop) {
             val w = penWidth.roundToInt()
             if (c.width != w) { c.width = w; c.tell { setWidth(it, w) } }
         }
@@ -169,7 +178,8 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     /** The pen is above ([x], [y]): move the one hole there is to the chrome nearest it. */
     private fun onPenAbove(x: Int, y: Int) {
         if (contactLive) return
-        overChrome = exclusionRects.any { it.contains(x, y) }
+        muted = exclusionRects.any { it.contains(x, y) } ||
+            tool == Tool.LASSO && selectionBoxContains(x.toFloat(), y.toFloat())
         claim?.let { c ->
             val near = c.plan.holeNear(x, y)
             if (near != c.hole) {
@@ -240,6 +250,9 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
 
     /** The service is painting this contact. Stays true while its lift is [held]. */
     private var contactLive = false
+
+    /** What it is painting is a lasso's loop, not a stroke. */
+    private var contactLoop = false
     private var contactCommitted = false
 
     /** The lift, waiting for the service to say what it drew. */
@@ -272,7 +285,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         if (!contactLive) return
         contactLive = false
         answer = null
-        // Ink on the glass that belongs to no stroke: a cancelled contact, or a gesture.
+        // Ink on the glass that belongs to no stroke: a loop, a cancelled contact, a gesture.
         if (liftWanted || !contactCommitted) liftSoon()
         if (claimStale) claimArea() else sync()
     }
@@ -294,7 +307,8 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         return c.handle != 0L && c.inking == true && c.plan.area?.contains(x, y) == true &&
             event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS &&
             (event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) == 0 &&
-            exclusionRects.none { it.contains(x, y) }
+            exclusionRects.none { it.contains(x, y) } &&
+            !(tool == Tool.LASSO && selectionBoxContains(event.x, event.y))
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -312,12 +326,13 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
                 answer = null
                 contactCommitted = false
                 contactLive = startsLive(event)
+                contactLoop = contactLive && tool != Tool.PEN
                 if (contactLive) {
                     standing = true
                     HvPen.io { setOverlay(true) }
                 }
             }
-            MotionEvent.ACTION_UP -> if (contactLive && answer == null) {
+            MotionEvent.ACTION_UP -> if (contactLive && !contactLoop && answer == null) {
                 held = MotionEvent.obtain(event)
                 postDelayed(settleRunnable, ANSWER_WAIT_MS)
                 return true
@@ -373,7 +388,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         if (rects == exclusionRects) return
         settle()
         super.setExclusionRects(rects)
-        overChrome = false
+        muted = false
         liftSoon()
         if (claim != null) claimArea()
     }

@@ -35,6 +35,9 @@ internal object HvPen {
     private const val COLOR_BLACK = 1
     private const val STATUS_PEN = 0
 
+    /** The service's own dashed loop: the vendor's note app sends it for its lasso and its area eraser. */
+    private const val STATUS_LOOP = 1
+
     /** What the vendor's note app sends pen 15 on the N10mini: 3–30 as its pencil, 30–80 as its marker. */
     val WIDTHS = 3..80
 
@@ -127,8 +130,11 @@ internal object HvPen {
     fun armPen(handle: Long) {
         send(6) { writeLong(handle); writeInt(PEN_EVEN) }
         send(8) { writeLong(handle); writeInt(COLOR_BLACK) }
-        send(5) { writeLong(handle); writeInt(STATUS_PEN) }
     }
+
+    /** Draw a dashed loop, or ink with the armed pen. */
+    fun setLoop(handle: Long, on: Boolean) =
+        send(5) { writeLong(handle); writeInt(if (on) STATUS_LOOP else STATUS_PEN) }
 
     fun setWidth(handle: Long, px: Int) {
         require(px in WIDTHS) { "width $px is outside what this pen is known to take" }

@@ -119,8 +119,14 @@ Double presses arrive as two presses. While the popup is up the pen service drop
   and looks smooth. Live ink with Ink under: no lag, no flash or flicker at pen-up, nothing changed by itself in 20 s. So
   greys do not need our own frames; the app asks for the mode through the `eink` binder.
 
+### Found after the walk
+
+- **Status 1 is a dashed loop** (Skia dash 6 on, 12 off), read from the service's own library: the note app sends it for
+  its lasso and for its area eraser, colour 1, and calls reset 300 ms after the lift. The probe called it "area eraser".
+- **Release (2) can take half a second**: the service ends its drawing thread before it answers. Move an area with 3 instead.
+
 ## Not yet tried
 
-Our own drawing matched to the textured pens (1, 6, 20, 22), with Ink under · an area eraser's live look · pens 20 and 22 wider
+Our own drawing matched to the textured pens (1, 6, 20, 22), with Ink under · pens 20 and 22 wider
 than 6 · whether the mode holds after leaving the app and coming back · a full page of Soil's own size and speed.
 
