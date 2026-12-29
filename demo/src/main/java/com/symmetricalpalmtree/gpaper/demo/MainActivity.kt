@@ -443,6 +443,8 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(4), dp(8), dp(4))
             // The counters and the last event, with a line spare for a long one to wrap.
             maxLines = 3
+            // Fixed: a line that wraps, or a taller fallback glyph, must not move the page.
+            height = dp(60)
         }
 
         // Paper + the capability-notes overlay share the flexible area; the overlay

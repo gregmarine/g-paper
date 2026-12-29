@@ -2,6 +2,8 @@ package com.symmetricalpalmtree.gpaper.penstar
 
 import android.annotation.SuppressLint
 import android.os.Binder
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Parcel
 import android.util.Log
@@ -18,6 +20,10 @@ import android.util.Log
  * outright. So nothing here takes a pen number, a status or a colour: only the values the
  * walk proved are ever sent, and [setWidth] refuses anything outside what the vendor's own
  * note app sends that pen.
+ *
+ * **Everything goes through [io], in order.** Giving an area up makes the service end its
+ * drawing thread before it answers — half a second, measured — and the main thread has no
+ * business waiting for that. One queue keeps every call in the order it was made.
  */
 internal object HvPen {
     private const val TAG = "GPaperPenstar"
@@ -49,6 +55,13 @@ internal object HvPen {
     }
 
     fun isAvailable(): Boolean = service() != null
+
+    private val queue by lazy {
+        Handler(HandlerThread("gpaper-hvpen").apply { start() }.looper)
+    }
+
+    /** Run [calls] after every call already made, off the caller's thread. */
+    fun io(calls: HvPen.() -> Unit) { queue.post { calls() } }
 
     /**
      * What the service holds for one area; this object's death is how it cleans up after a
@@ -102,6 +115,9 @@ internal object HvPen {
 
     fun release(handle: Long, listener: Listener) =
         send(2) { writeLong(handle); writeStrongBinder(listener) }
+
+    /** Move or resize a claimed area, as the vendor's note app does on a layout change. */
+    fun setArea(handle: Long, panel: Box) = send(3) { writeLong(handle); box(panel) }
 
     /** The area's one hole, where no ink is drawn; null lifts it. */
     fun setHole(handle: Long, panel: Box?) =

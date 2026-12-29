@@ -64,12 +64,29 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     // ── The claimed area ─────────────────────────────────────────────────────
 
     /** One claim on the service, with what it was last told, so nothing is said twice. */
-    private inner class Claim(val screen: Box, val plan: AreaPlan, val screenHeight: Int) {
+    private inner class Claim(var screen: Box, var plan: AreaPlan, val screenHeight: Int) {
         val listener: HvPen.Listener = HvPen.Listener { raw -> post { if (claim === this) heard(raw) } }
-        val handle: Long = HvPen.claim(PanelMap.toPanel(screen, screenHeight), listener)
+
+        /** The service's answer to the claim, which comes on [HvPen.io]; 0 until then, and if refused. */
+        @Volatile
+        var handle: Long = 0L
+            private set
         var hole: Box? = null
         var width = 0
         var inking: Boolean? = null
+
+        fun open() {
+            val panel = PanelMap.toPanel(screen, screenHeight)
+            HvPen.io {
+                val h = claim(panel, listener)
+                if (h == 0L) Log.w(TAG, "the pen service gave no area; ink is drawn in the window")
+                else armPen(h)
+                handle = h
+            }
+        }
+
+        /** A call about this area, once it has its handle; nothing if the service refused it. */
+        fun tell(call: HvPen.(Long) -> Unit) = HvPen.io { if (handle != 0L) call(handle) }
     }
 
     private var claim: Claim? = null
@@ -102,17 +119,24 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val wanted = plan.area?.offset(x, y)
         val now = claim
         if (now != null && now.screen == wanted && now.plan.holes == plan.holes) { sync(); return }
-        releaseArea()
-        if (wanted == null) return
-        val fresh = Claim(wanted, plan, metrics.heightPixels)
-        if (fresh.handle == 0L) {
-            Log.w(TAG, "the pen service gave no area; ink is drawn in the window")
-            return
+        if (wanted == null) { releaseArea(); return }
+        if (now != null && now.screenHeight == metrics.heightPixels) {
+            // Moved, not claimed afresh: letting go of an area costs the service half a second.
+            now.plan = plan
+            if (now.screen != wanted) {
+                now.screen = wanted
+                val panel = PanelMap.toPanel(wanted, now.screenHeight)
+                now.tell { setArea(it, panel) }
+            }
+            now.hole = null
+            now.tell { setHole(it, null) }
+            Log.i(TAG, "moved to $wanted, ${plan.holes.size} holes")
+        } else {
+            releaseArea()
+            claim = Claim(wanted, plan, metrics.heightPixels).also { it.open() }
+            Log.i(TAG, "claimed $wanted, ${plan.holes.size} holes")
         }
-        claim = fresh
-        HvPen.armPen(fresh.handle)
         sync()
-        Log.i(TAG, "claimed $wanted, ${plan.holes.size} holes")
     }
 
     /** Give the area up, taking the service's ink with it: what it shows is in the window too. */
@@ -120,8 +144,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val old = claim ?: return
         claim = null
         dropStandingInk()
-        HvPen.setInking(old.handle, false)
-        HvPen.release(old.handle, old.listener)
+        old.tell { setInking(it, false); release(it, old.listener) }
     }
 
     /** Whether the service's mark is the mark that will bake. */
@@ -138,9 +161,9 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val inking = tool == Tool.PEN && serviceCanDraw() && !overChrome
         if (inking) {
             val w = penWidth.roundToInt()
-            if (c.width != w) { HvPen.setWidth(c.handle, w); c.width = w }
+            if (c.width != w) { c.width = w; c.tell { setWidth(it, w) } }
         }
-        if (c.inking != inking) { HvPen.setInking(c.handle, inking); c.inking = inking }
+        if (c.inking != inking) { c.inking = inking; c.tell { setInking(it, inking) } }
     }
 
     /** The pen is above ([x], [y]): move the one hole there is to the chrome nearest it. */
@@ -152,8 +175,8 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
             if (near != c.hole) {
                 getLocationOnScreen(location)
                 val panel = near?.let { PanelMap.toPanel(it.offset(location[0], location[1]), c.screenHeight) }
-                HvPen.setHole(c.handle, panel)
                 c.hole = near
+                c.tell { setHole(it, panel) }
             }
         }
         sync()
@@ -191,8 +214,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         liftWanted = false
         if (!standing) return
         standing = false
-        HvPen.reset()
-        HvPen.setOverlay(false)
+        HvPen.io { reset(); setOverlay(false) }
     }
 
     override fun redrawCommitted() {
@@ -269,7 +291,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val c = claim ?: return false
         val x = event.x.toInt()
         val y = event.y.toInt()
-        return c.inking == true && c.plan.area?.contains(x, y) == true &&
+        return c.handle != 0L && c.inking == true && c.plan.area?.contains(x, y) == true &&
             event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS &&
             (event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) == 0 &&
             exclusionRects.none { it.contains(x, y) }
@@ -292,7 +314,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
                 contactLive = startsLive(event)
                 if (contactLive) {
                     standing = true
-                    HvPen.setOverlay(true)
+                    HvPen.io { setOverlay(true) }
                 }
             }
             MotionEvent.ACTION_UP -> if (contactLive && answer == null) {
