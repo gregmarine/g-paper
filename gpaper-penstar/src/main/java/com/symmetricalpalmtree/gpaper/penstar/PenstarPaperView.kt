@@ -125,7 +125,13 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val wanted = plan.area?.offset(x, y)
         val now = claim
         if (now != null && now.screen == wanted && now.plan == plan) { sync(); return }
-        if (wanted == null) { releaseArea(); return }
+        if (wanted == null) {
+            // The host blocks the whole page, a menu open over it: off, but kept. Claiming
+            // afresh would cost the first strokes after the menu closes.
+            now?.plan = plan
+            sync()
+            return
+        }
         if (now != null && now.screenHeight == metrics.heightPixels) {
             // Moved, not claimed afresh: letting go of an area costs the service half a second.
             now.plan = plan
@@ -172,7 +178,8 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     private fun sync() {
         val c = claim ?: return
         val loop = tool == Tool.LASSO || tool == Tool.LASSO_ERASER
-        val inking = if (loop) !hasActiveSelection else tool == Tool.PEN && serviceCanDraw()
+        val inking = c.plan.area != null &&
+            if (loop) !hasActiveSelection else tool == Tool.PEN && serviceCanDraw()
         // Never on under a pen already down: it would join in part way. The lift asks again.
         if (inking && c.inking != true && isPenDown) return
         if (inking && c.loop != loop) { c.loop = loop; c.tell { setLoop(it, loop) } }

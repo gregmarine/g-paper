@@ -499,6 +499,7 @@ class MainActivity : Activity() {
      * resting over the chrome mid-word can't drop the live stroke.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (closesMenus(ev)) return true
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             val toolType = ev.getToolType(0)
             val isFinger = toolType != MotionEvent.TOOL_TYPE_STYLUS &&
@@ -541,13 +542,34 @@ class MainActivity : Activity() {
     private fun toggleFloatingChrome() {
         val show = floatingChrome.first().visibility != View.VISIBLE
         for (piece in floatingChrome) piece.visibility = if (show) View.VISIBLE else View.GONE
-        paper.setExclusionRects(
-            if (!show) emptyList()
-            else floatingChrome.map {
-                val p = it.layoutParams as FrameLayout.LayoutParams
-                Rect(p.leftMargin, p.topMargin, p.leftMargin + p.width, p.topMargin + p.height)
-            },
-        )
+        // A menu is open: the page takes no ink, only the tap that closes it.
+        val page = paper.asView()
+        paper.setExclusionRects(if (show) listOf(Rect(0, 0, page.width, page.height)) else emptyList())
+    }
+
+    /** The contact that will close the menus when it lifts. The page never sees it. */
+    private var closingMenus = false
+
+    /**
+     * Closed at the **lift**, not the landing: a pen service that is let back in under a pen
+     * already down inks the rest of that contact.
+     */
+    private fun closesMenus(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            closingMenus = floatingChrome.first().visibility == View.VISIBLE &&
+                hits(paper.asView(), ev) && floatingChrome.none { hits(it, ev) }
+        }
+        if (!closingMenus) return false
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            closingMenus = false
+            toggleFloatingChrome()
+        }
+        return true
+    }
+
+    private fun hits(view: View, ev: MotionEvent): Boolean {
+        val r = Rect()
+        return view.getGlobalVisibleRect(r) && r.contains(ev.x.toInt(), ev.y.toInt())
     }
 
     // ── Capability notes (Phase 6) ───────────────────────────────────────────
