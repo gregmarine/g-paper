@@ -107,6 +107,14 @@ Double presses arrive as two presses. While the popup is up the pen service drop
 - **Ink square** (our bytes in the ink layer, `/dev/ebc` 0x7006 and 0x7007): on the glass at once, solid black, in the right
   place, still there after 20 s, and the live ink carried on normally beside it.
 
+- **The panel's memory**, read back under a chart Android drew: 5 MiB slots, 0 to 3 the frames, 4 the ink layer. A frame's byte
+  holds the grey in its high half (0x00 black, 0xf0 white); the low half belongs to the driver, and a grey written into both
+  halves goes wrong from level 8 up. The ink layer is 0x00 black, 0xff nothing. A frame's x runs from the screen's top
+  (x = y, y = 1404 - x), the other way round from the pen service's areas.
+- **Grey bands** (our bytes as a frame, 0x7000 and 0x7001): reached the glass (first try: levels 0 to 7 right, 8 up wrong as
+  above). A redraw of any window replaces them, and the system put its own frame back by itself a few seconds later.
+- In mode 13 Android's own greys reach the frame as pure black and white dots.
+
 ## Still to be walked by hand
 
 The hand-over at pen-up · the hole ·

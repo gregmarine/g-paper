@@ -21,6 +21,7 @@ class Panel private constructor(private val fd: Int, private val map: ByteBuffer
         private const val GET_FORMAT = 0x7010L
         private const val MAP_LEN = 0x1900000L   // what the live-ink service maps
         private const val WORDS = 17
+        private const val SLOT = 5 shl 20
         private const val MODE_OVERLAY = 1
         private const val MODE_PART_GC16 = 7
 
@@ -69,7 +70,7 @@ class Panel private constructor(private val fd: Int, private val map: ByteBuffer
             for (i in row.indices) {
                 val x = if (format == 0) i * 2 else i
                 val level = (x * 16 / width).coerceIn(0, 15)
-                row[i] = (level or (level shl 4)).toByte()
+                row[i] = (level shl 4).toByte()   // the grey is the high half; the low half is the driver's own
             }
             map.position(at + y * stride); map.put(row)
         }
@@ -77,6 +78,21 @@ class Panel private constructor(private val fd: Int, private val map: ByteBuffer
         val t0 = System.nanoTime()
         val s = Native.ioctl(fd, SEND_BUFFER, b)
         say("send frame ret=$s in ${(System.nanoTime() - t0) / 1000} µs, 16 bands, 0 = black")
+    }
+
+    /** Reads only: the bytes the system itself left in each 5 MiB slot, along the panel's long side. */
+    fun readBack(say: (String) -> Unit) {
+        for (slot in 0 until MAP_LEN.toInt() / SLOT) for (y in listOf(height / 4, height * 3 / 4)) {
+            val at = slot * SLOT + y * stride
+            val runs = StringBuilder(); var from = 0; var last = -1
+            for (x in 0..stride) {
+                val v = if (x < stride) map.get(at + x).toInt() and 0xff else -2
+                if (v == last) continue
+                if (last >= 0 && x - from >= 12) runs.append(" %d-%d:%02x".format(from, x - 1, last))
+                from = x; last = v
+            }
+            say("slot $slot row $y$runs".take(900))
+        }
     }
 
     /** A black square through the ink layer the live-ink service uses. */

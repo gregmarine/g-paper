@@ -115,10 +115,11 @@ class MainActivity : Activity() {
             Control({ "Ink ${listOf("lifted", "kept", "under")[over]}" }) { over = step(over, it, 3) },
             Control({ listOf("One area", "One + hole", "Two areas")[areas] }) { release(); areas = step(areas, it, 3); claim() },
             Control({ "Mode ${Eink.mode()}" }) { d -> val i = modes.indexOf(Eink.mode()); setMode(modes[step(if (i < 0) 0 else i, d, modes.size)]); say("mode ${Eink.mode()} ${Eink.names[Eink.mode()]}") },
-            Control({ "Panel info" }) { panelTest { it("panel ${this.width}x${this.height}") } },
+            Control({ "Panel info" }) { panelTest { readBack(it) } },
             Control({ "Ink square" }) { panelTest { inkSquare(it) } },
-            Control({ "Grey bands" }) { panelTest { greyBands(it) } },
-            Control({ "Redraw" }) { invalidate() },
+            // Sent again every two seconds, since the system puts its own frame back when left alone.
+            Control({ "Grey bands" }) { panelTest { repeat(10) { _ -> greyBands(it); Thread.sleep(2000) } } },
+            Control({ "Chart ${if (chart) "on" else "off"}" }) { chart = !chart },
             Control({ "Clear" }) { HvPen.reset(); image?.eraseColor(Color.WHITE); seen.clear(); log.clear(); pressure = "" },
             Control({ "Exit" }) { finish() },
         )
@@ -133,6 +134,7 @@ class MainActivity : Activity() {
         private var image: Bitmap? = null
         private val log = ArrayDeque<String>()
         private var pressure = ""
+        private var chart = false
 
         /** The log's lines look alike from one press to the next; the count cannot be missed. */
         private var presses = 0; private var lastKey = 0
@@ -308,6 +310,12 @@ class MainActivity : Activity() {
             }
             image?.let { b ->
                 c.save(); c.clipRect(writing()); c.drawBitmap(b, 0f, 0f, null); c.restore()
+            }
+            // Android's own sixteen greys, black at the top, over the left half: what the panel's bytes are read against.
+            if (chart) for (i in 0..15) {
+                val h = (height - writeTop) / 16f; val v = i * 17
+                val g = Paint().apply { color = Color.rgb(v, v, v) }
+                c.drawRect(0f, writeTop + i * h, getWidth() / 2f, writeTop + (i + 1) * h, g)
             }
             val cw = getWidth() / cols.toFloat()
             controls.forEachIndexed { i, k ->
