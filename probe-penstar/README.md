@@ -1,0 +1,39 @@
+# probe-penstar — what a Penstar tablet lets an ordinary app do
+
+A from-scratch, dependency-free app (nothing from g-paper), worked entirely with the pen: these
+tablets have no finger touch, on purpose. It asks four things before a Penstar engine is designed:
+live ink, the pen itself, the panel, and the hardware buttons.
+
+    ./gradlew :probe-penstar:assembleDebug
+    adb -s <serial> install -r probe-penstar/build/outputs/apk/debug/probe-penstar-debug.apk
+    adb -s <serial> shell am start -n com.symmetricalpalmtree.gpaper.probepenstar/.MainActivity
+    adb -s <serial> logcat -s PenstarProbe:I
+
+First device: Penstar eNote Mini (`HANVON` / `N10mini`, Android 14, RK3576, 1404×1872, system 1.00.08).
+
+## Read out of the firmware (eNote Mini, 2026-12-29)
+
+- **Live ink: binder `hvpen`**, token `android.os.IHvPenDrawService`. The vendor policy lets
+  `untrusted_app` find it, and the service checks no caller. Codes: 1 claim(l t r b, listener) → handle ·
+  2 release · 3 draw area · 4 hole (one per area) · 5 status · 6 pen · 7 width · 8 colour ·
+  9 enable · 10 active · 11 orientation · 12 reset · 13 overlay on/off.
+- Areas are in **panel** coordinates: `x' = H − y`, `y' = x` from the portrait screen.
+- At pen-up the service hands back the stroke: `n`, then `n` × (x, y, width). No pressure, no time.
+- The vendor's note app uses pens 1 crayon, 15 pencil and marker, 6 graffiti, 20 and 22 fountain, 2 dip.
+- **Panel: `/dev/ebc`**, Rockchip's driver, not Ratta's `HTEINK` one. Requests in `Panel.kt`.
+- **Refresh mode: binder `eink`**, property `sys.eink.mode`. 7 part GC16 · 12 A2 · 13 A2 dither · 14 DU.
+- The kernel's pen device reports pressure 0–1024, one contact, no tilt axis.
+
+## Measured from the app (`untrusted_app`), no hand on the pen yet
+
+- `hvpen` accepts a claim, a pen, a width, a colour and a hole.
+- `/dev/ebc` opens and maps. Info: 1872 × 1404, format 1 (one byte a pixel). The ink layer sits at
+  offset 20971520. Ink layer and full frame both send with ret 0. **What the panel showed is
+  not yet recorded.**
+- The system moves an unknown app to mode 13 (A2 dither) shortly after it opens.
+
+## Still to be walked by hand
+
+Live ink and each pen · the hand-over at pen-up · the hole · pressure levels (sold as 8k; the kernel
+says 1,024) · tilt · the side button and the eraser end · the five buttons, in the window
+and in the key filter (`KeyService`, off until turned on in Accessibility).
