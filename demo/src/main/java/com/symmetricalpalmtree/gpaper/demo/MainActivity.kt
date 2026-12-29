@@ -456,6 +456,7 @@ class MainActivity : Activity() {
             addView(buildNotesOverlay(), FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
             ))
+            for (piece in floatingChrome) addView(piece)
         }
 
         val root = LinearLayout(this).apply {
@@ -518,6 +519,35 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         paper.release()
         super.onDestroy()
+    }
+
+    // ── Floating chrome: what an engine does round a host's menus ────────────
+
+    /** A tall menu on the left edge and a small one over the page; GONE until toggled. */
+    private val floatingChrome: List<TextView> by lazy {
+        fun piece(label: String, w: Int, h: Int, x: Int, y: Int) = TextView(this).apply {
+            var taps = 0
+            text = label
+            gravity = Gravity.CENTER
+            setTextColor(Color.BLACK)
+            background = GradientDrawable().apply { setColor(Color.WHITE); setStroke(dp(2), Color.BLACK) }
+            visibility = View.GONE
+            setOnClickListener { taps++; text = "$label $taps" }
+            layoutParams = FrameLayout.LayoutParams(dp(w), dp(h)).apply { leftMargin = dp(x); topMargin = dp(y) }
+        }
+        listOf(piece("Menu A", 90, 260, 0, 180), piece("Menu B", 150, 90, 380, 460))
+    }
+
+    private fun toggleFloatingChrome() {
+        val show = floatingChrome.first().visibility != View.VISIBLE
+        for (piece in floatingChrome) piece.visibility = if (show) View.VISIBLE else View.GONE
+        paper.setExclusionRects(
+            if (!show) emptyList()
+            else floatingChrome.map {
+                val p = it.layoutParams as FrameLayout.LayoutParams
+                Rect(p.leftMargin, p.topMargin, p.leftMargin + p.width, p.topMargin + p.height)
+            },
+        )
     }
 
     // ── Capability notes (Phase 6) ───────────────────────────────────────────
@@ -1013,6 +1043,7 @@ class MainActivity : Activity() {
         penButton = toolbarButton("Pen") { selectTool(Tool.PEN) }
         eraserButton = toolbarButton("Eraser") { selectTool(Tool.ERASER) }
         lassoButton = toolbarButton("Lasso") { selectTool(Tool.LASSO) }
+        val menusButton = toolbarButton("Menus") { toggleFloatingChrome() }
 
         val styleButton = toolbarButton("Style: PEN") { }
         styleButton.setOnClickListener {
@@ -1160,7 +1191,7 @@ class MainActivity : Activity() {
             dumpButton, sheetButton,
         )
 
-        for (b in listOf(penButton, eraserButton, lassoButton, styleButton, widthButton, colorButton, smartLassoButton, scribbleButton, clearButton, transformButton, lockButton, directButton, rasterButton, rasterPenButton, shadeButton, leadButton, undoButton, redoButton, swapPageButton, dumpButton, sheetButton, notesButton)) {
+        for (b in listOf(penButton, eraserButton, lassoButton, menusButton, styleButton, widthButton, colorButton, smartLassoButton, scribbleButton, clearButton, transformButton, lockButton, directButton, rasterButton, rasterPenButton, shadeButton, leadButton, undoButton, redoButton, swapPageButton, dumpButton, sheetButton, notesButton)) {
             bar.addView(b, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = dp(6) })
