@@ -102,6 +102,11 @@ Double presses arrive as two presses. While the popup is up the pen service drop
   shift at pen-up, fast writing whole, unchanged by a refresh and 20 s after it. **This is the hand-over to use.**
   An injected stroke cannot test it; the service reads the pen itself.
 
+### Drawing to the panel ourselves (Greg, 2026-12-29)
+
+- **Ink square** (our bytes in the ink layer, `/dev/ebc` 0x7006 and 0x7007): on the glass at once, solid black, in the right
+  place, still there after 20 s, and the live ink carried on normally beside it.
+
 ## Still to be walked by hand
 
 The hand-over at pen-up · the hole ·
