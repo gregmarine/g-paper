@@ -227,7 +227,8 @@ class MainActivity : Activity() {
 
         private fun finishStroke(e: MotionEvent) {
             val erasing = tools.any { it.startsWith("eraser") }
-            image?.let { b ->
+            // Kept: the service's ink stands alone, so what the eye sees at pen-up is only its doing.
+            if (!keep) image?.let { b ->
                 val c = Canvas(b)
                 ink.color = if (erasing) Color.WHITE else Color.BLACK
                 for (i in 1 until stroke.size) {

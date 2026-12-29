@@ -41,8 +41,21 @@ First device: Penstar eNote Mini (`HANVON` / `N10mini`, Android 14, RK3576, 1404
 - The service's stroke starts at the same place as ours to the pixel, but holds different points (its own
   smoothing), and its widths follow the pen's brush: the finest 1.02, up to the width asked for (pen 2: twice it).
 
+### The six pens, by eye (Greg, 2026-12-29; width 6, mode 13, live ink left standing)
+
+Every pen: no visible lag, ink right under the nib, no change at pen-up.
+
+| pen | looks like | pressure | reported width |
+|---|---|---|---|
+| 1 | pencil | darker, slightly thicker | 1.02–6 |
+| 2 | black gel pen | thicker only | to 12.7 — twice the width asked for |
+| 6 | black ballpoint, skips when light | more solid, slightly thicker | 1.02–6 |
+| 15 | solid pen, even width | none | 6 throughout |
+| 20 | between gel and ballpoint, spotty when light; not a fountain pen | more solid, slightly thicker | 1–6 |
+| 22 | dip pen: down strokes thinner than strokes to the right | little | 6 throughout |
+
 ## Still to be walked by hand
 
-What the hand and eye say of the live ink and each pen · the hand-over at pen-up · the hole ·
+The hand-over at pen-up · the hole ·
 the side button and the eraser end · the five buttons, in the window
 and in the key filter (`KeyService`, off until turned on in Accessibility).
