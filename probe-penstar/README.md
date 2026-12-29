@@ -78,7 +78,26 @@ MINI's own popup (a hold of button 1) names them: Prev Pg, Next Pg, Back, SysMen
 | 1 | 0x254 | `VOLUME_UP`, down and up together | about 0.2 s after release | the system's popup after 0.5 s; nothing to the app |
 | 2 | 0x255 | `VOLUME_DOWN`, down and up together | at the press | the same single event, no repeat, no popup |
 
+| 3 | 0x2e8 | `BACK`, down and up together | at release | after 0.5 s the system's full refresh; nothing to the app |
+| 4 | 0x256 | nothing (511, the system menu) | the system acts at the press | same as a press |
+| 5 | 0x257 | nothing (515, full refresh) | the system acts at the press | same as a press; a quick second press does nothing |
+
+A window that consumes the volume keys gets no volume panel, and one that consumes Back stays put.
+What a button does is a code in secure settings `hanvon_usercustomkeyN` (4 = N 6, 5 = N 7). The system keeps the
+codes in `isHanvonGlobalCustomKey` and sends the rest to the window in front; the vendor's note app gets its
+toolbar button that way (531, not kept), from a map of its own chosen by package name. So 4 and 5 should reach us
+if set to a code that is not kept: read in the code, not yet tried. The system acts in `interceptKeyBeforeQueueing` and
+then drops the event, and the accessibility filter passes such events by, so a key filter should not get them.
+
 Double presses arrive as two presses. While the popup is up the pen service drops our area; it is claimed again after.
+
+### Refresh and the hand-over at pen-up (Greg, 2026-12-29; pen 15)
+
+- **Kept** (the service's ink alone): a full refresh hides it, and it comes back by itself 5 to 15 s later.
+- **Lifted** (ours drawn, then reset and overlay off, every stroke): survives refreshes, nothing lost, but each
+  pen-up flickers, and our shape differs a little from the live one.
+- **Under** (the service's own points and widths drawn into the page, its ink left standing): built, to be walked. An
+  injected stroke cannot test it; the service reads the pen itself.
 
 ## Still to be walked by hand
 

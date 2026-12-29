@@ -87,6 +87,9 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Who owns the ink at pen-up: ours replaces the service's, the service's alone, or ours beneath it. */
+    private val LIFTED = 0; private val UNDER = 2
+
     private class Sample(val x: Float, val y: Float, val p: Float)
 
     private inner class Page(c: Context) : View(c) {
@@ -95,7 +98,7 @@ class MainActivity : Activity() {
         private val widths = listOf(3, 6, 12, 24, 40)
         private val modes = listOf("7", "8", "9", "12", "13", "14", "15")
         private var pen = 0; private var width = 1; private var color = 1; private var status = 0
-        private var live = true; private var keep = false; private var areas = 0
+        private var live = true; private var over = LIFTED; private var areas = 0
 
         /** Tap the left half of a control to step back, the right half to step on. */
         private inner class Control(val label: () -> String, val act: (Int) -> Unit)
@@ -105,7 +108,7 @@ class MainActivity : Activity() {
             Control({ "Colour $color" }) { color = 1 + step(color - 1, it, 5); applyPen() },
             Control({ "Status ${statuses[status]}" }) { status = step(status, it, statuses.size); applyPen() },
             Control({ "Live ${if (live) "on" else "off"}" }) { live = !live; applyPen() },
-            Control({ "Ink ${if (keep) "kept" else "lifted"}" }) { keep = !keep },
+            Control({ "Ink ${listOf("lifted", "kept", "under")[over]}" }) { over = step(over, it, 3) },
             Control({ listOf("One area", "One + hole", "Two areas")[areas] }) { release(); areas = step(areas, it, 3); claim() },
             Control({ "Mode ${Eink.mode()}" }) { d -> val i = modes.indexOf(Eink.mode()); setMode(modes[step(if (i < 0) 0 else i, d, modes.size)]); say("mode ${Eink.mode()} ${Eink.names[Eink.mode()]}") },
             Control({ "Panel info" }) { panelTest { it("panel ${this.width}x${this.height}") } },
@@ -174,7 +177,27 @@ class MainActivity : Activity() {
             val n = p.firstOrNull()?.toInt() ?: 0
             if (n <= 0 || p.size < n * 3 + 1) { say("service stroke: ${p.size} floats, n=$n"); return }
             val w = (0 until n).map { p[it * 3 + 3] }
+            if (over == UNDER) under(p, n)
             say("service: $n pts, width ${w.min()}–${w.max()}, first (${p[1]}, ${p[2]}), ours ${firstPoint} ($lastCount pts)")
+        }
+
+        /**
+         * The service's own points and widths drawn into the page while its ink still stands over them:
+         * nothing to lift at pen-up, so nothing to flash, and the page has the stroke when a refresh comes.
+         */
+        private fun under(p: FloatArray, n: Int) {
+            val c = Canvas(image ?: return); val box = Rect()
+            fun x(i: Int) = p[i * 3 + 2]
+            fun y(i: Int) = height - p[i * 3 + 1]
+            ink.color = Color.BLACK
+            for (i in 0 until n) {
+                val j = maxOf(0, i - 1); ink.strokeWidth = maxOf(1f, p[i * 3 + 3])
+                c.drawLine(x(j), y(j), x(i), y(i), ink)
+                val m = ink.strokeWidth.toInt() + 2
+                val at = Rect(x(i).toInt() - m, y(i).toInt() - m, x(i).toInt() + m, y(i).toInt() + m)
+                if (i == 0) box.set(at) else box.union(at)
+            }
+            invalidate(box)
         }
 
         // ---- the pen --------------------------------------------------------------------------
@@ -228,7 +251,7 @@ class MainActivity : Activity() {
         private fun finishStroke(e: MotionEvent) {
             val erasing = tools.any { it.startsWith("eraser") }
             // Kept: the service's ink stands alone, so what the eye sees at pen-up is only its doing.
-            if (!keep) image?.let { b ->
+            if (over == LIFTED) image?.let { b ->
                 val c = Canvas(b)
                 ink.color = if (erasing) Color.WHITE else Color.BLACK
                 for (i in 1 until stroke.size) {
@@ -244,9 +267,9 @@ class MainActivity : Activity() {
             pressure = "pressure: ${seen.size} different values, ${seen.firstOrNull()} to ${seen.lastOrNull()}; finest step = 1/${gap?.let { (1 / it).roundToInt() }}"
             say("stroke: ${stroke.size} pts in $ms ms (${stroke.size * 1000 / ms}/s) $tools tilt max $maxTilt")
             Log.i(TAG, pressure)
-            invalidate()
             // Lift the service's ink only once ours is on the window.
-            if (!keep) postOnAnimation { post { HvPen.reset(); HvPen.overlay(false) } }
+            if (over == LIFTED) invalidate()
+            if (over == LIFTED) postOnAnimation { post { HvPen.reset(); HvPen.overlay(false) } }
         }
 
         override fun onHoverEvent(e: MotionEvent): Boolean {
