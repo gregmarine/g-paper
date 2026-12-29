@@ -96,8 +96,9 @@ Double presses arrive as two presses. While the popup is up the pen service drop
 - **Kept** (the service's ink alone): a full refresh hides it, and it comes back by itself 5 to 15 s later.
 - **Lifted** (ours drawn, then reset and overlay off, every stroke): survives refreshes, nothing lost, but each
   pen-up flickers, and our shape differs a little from the live one.
-- **Under** (the service's own points and widths drawn into the page, its ink left standing): built, to be walked. An
-  injected stroke cannot test it; the service reads the pen itself.
+- **Under** (the service's own points and widths drawn into the page, its ink left standing): no flash, flicker or
+  shift at pen-up, fast writing whole, unchanged by a refresh and 20 s after it. **This is the hand-over to use.**
+  An injected stroke cannot test it; the service reads the pen itself.
 
 ## Still to be walked by hand
 
