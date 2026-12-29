@@ -41,6 +41,7 @@ behind one API. Extracted and redesigned from the Notesprout drawing engines.
 | `gpaper-core` | Public API + generic Canvas engine. Near-zero dependencies. |
 | `gpaper-onyx` | BOOX (Onyx) adapter — SDK raw-drawing pipeline, EPD handling. |
 | `gpaper-ratta` | Supernote (Ratta) adapter — direct firmware ink binder, **zero added dependencies**. |
+| `gpaper-penstar` | Penstar adapter (eNote Mini) — firmware pen service over Binder, zero added dependencies. In progress. |
 | `demo` | Demo app exercising the library on real devices. |
 
 Apps add only the modules for the devices they target; `gpaper-core` alone covers generic

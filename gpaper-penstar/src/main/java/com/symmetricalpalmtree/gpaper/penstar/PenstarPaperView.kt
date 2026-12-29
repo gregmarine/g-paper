@@ -1,0 +1,424 @@
+package com.symmetricalpalmtree.gpaper.penstar
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Rect
+import android.os.Looper
+import android.util.DisplayMetrics
+import android.util.Log
+import android.view.MotionEvent
+import android.view.Surface
+import com.symmetricalpalmtree.gpaper.core.PageMode
+import com.symmetricalpalmtree.gpaper.core.RasterLayer
+import com.symmetricalpalmtree.gpaper.core.RasterPatch
+import com.symmetricalpalmtree.gpaper.core.Tool
+import com.symmetricalpalmtree.gpaper.core.canvas.CanvasPaperView
+import com.symmetricalpalmtree.gpaper.core.model.Stroke
+import com.symmetricalpalmtree.gpaper.core.model.StrokePoint
+import com.symmetricalpalmtree.gpaper.core.model.StrokeStyle
+import kotlin.math.roundToInt
+
+/**
+ * The Penstar engine: the firmware's pen service ([HvPen]) paints the live ink, the shared
+ * base does everything else.
+ *
+ * **Ink under** is the one idea here (walked on the eNote Mini, 2026-12-29). At pen-up the
+ * service's ink is left standing and the same stroke is drawn into the window beneath it, so
+ * nothing on the glass changes. Lifting the ink after every stroke flickers; leaving it alone
+ * with nothing beneath loses it at the next full refresh. Two rules follow:
+ *
+ * 1. **The kept stroke is the service's own** ([ServiceStroke]). It arrives 2–22 ms after the
+ *    lift, so the lift itself is held back for it ([held]), at most [ANSWER_WAIT_MS]. Every
+ *    call that reads or changes the page, or the pen, lets a held lift through first
+ *    ([settle]) — the stroke is never late from a host's point of view.
+ * 2. **The standing ink is lifted only when the page changes under it** — an erase, an undo, a
+ *    page turn, chrome opening over it — and then only after the frame that shows the change
+ *    ([liftSoon]), never under a stroke in progress.
+ *
+ * The service is used where its mark is the mark that bakes: [StrokeStyle.PEN], black, at the
+ * widths it is known to take. Any other pen is drawn live in the window by the base, which is
+ * slower and exact.
+ *
+ * The side button and the eraser end need nothing here: the service inks for neither, and the
+ * base erases with both.
+ */
+internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
+
+    private companion object {
+        const val TAG = "GPaperPenstar"
+
+        /** The longest a lift waits for the service's stroke; measured, it takes 2–22 ms. */
+        const val ANSWER_WAIT_MS = 60L
+
+        /** The service has one black. A channel above this is a grey, which the window draws. */
+        const val BLACK_MAX = 0x22
+    }
+
+    override val engineId: String get() = PenstarEngine.ENGINE_ID
+
+    /** The window draws the live stroke only where the service is not. */
+    override val rendersLiveStrokes: Boolean get() = !contactLive
+
+    // ── The claimed area ─────────────────────────────────────────────────────
+
+    /** One claim on the service, with what it was last told, so nothing is said twice. */
+    private inner class Claim(val screen: Box, val plan: AreaPlan, val screenHeight: Int) {
+        val listener: HvPen.Listener = HvPen.Listener { raw -> post { if (claim === this) heard(raw) } }
+        val handle: Long = HvPen.claim(PanelMap.toPanel(screen, screenHeight), listener)
+        var hole: Box? = null
+        var width = 0
+        var inking: Boolean? = null
+    }
+
+    private var claim: Claim? = null
+
+    /** The area has to be claimed afresh, but a stroke is in it. */
+    private var claimStale = false
+
+    /** The pen hovers over host chrome, where a stroke may not start. */
+    private var overChrome = false
+
+    private val location = IntArray(2)
+
+    private fun Rect.toBox() = Box(left, top, right, bottom)
+
+    /** Claim the area as the view, the host's chrome and the screen now are. Idempotent. */
+    private fun claimArea() {
+        if (gone || width == 0 || height == 0 || !isAttachedToWindow) return
+        if (contactLive) { claimStale = true; return }
+        claimStale = false
+        val screen = display ?: return
+        // The mapping onto the panel is proven upright only; any other way the window draws.
+        if (screen.rotation != Surface.ROTATION_0) { releaseArea(); return }
+        @Suppress("DEPRECATION")
+        val metrics = DisplayMetrics().also { screen.getRealMetrics(it) }
+        getLocationOnScreen(location)
+        val (x, y) = location
+        val visible = Box(0, 0, width, height)
+            .intersect(Box(0, 0, metrics.widthPixels, metrics.heightPixels).offset(-x, -y))
+        val plan = AreaPlan.of(visible ?: Box(0, 0, 0, 0), exclusionRects.map { it.toBox() })
+        val wanted = plan.area?.offset(x, y)
+        val now = claim
+        if (now != null && now.screen == wanted && now.plan.holes == plan.holes) { sync(); return }
+        releaseArea()
+        if (wanted == null) return
+        val fresh = Claim(wanted, plan, metrics.heightPixels)
+        if (fresh.handle == 0L) {
+            Log.w(TAG, "the pen service gave no area; ink is drawn in the window")
+            return
+        }
+        claim = fresh
+        HvPen.armPen(fresh.handle)
+        sync()
+        Log.i(TAG, "claimed $wanted, ${plan.holes.size} holes")
+    }
+
+    /** Give the area up, taking the service's ink with it: what it shows is in the window too. */
+    private fun releaseArea() {
+        val old = claim ?: return
+        claim = null
+        dropStandingInk()
+        HvPen.setInking(old.handle, false)
+        HvPen.release(old.handle, old.listener)
+    }
+
+    /** Whether the service's mark is the mark that will bake. */
+    private fun serviceCanDraw(): Boolean {
+        if (penStyle != StrokeStyle.PEN || penWidth.roundToInt() !in HvPen.WIDTHS) return false
+        val c = penColor
+        return Color.alpha(c) == 0xFF &&
+            maxOf(Color.red(c), Color.green(c), Color.blue(c)) <= BLACK_MAX
+    }
+
+    /** Tell the service about the pen, where that has changed. */
+    private fun sync() {
+        val c = claim ?: return
+        val inking = tool == Tool.PEN && serviceCanDraw() && !overChrome
+        if (inking) {
+            val w = penWidth.roundToInt()
+            if (c.width != w) { HvPen.setWidth(c.handle, w); c.width = w }
+        }
+        if (c.inking != inking) { HvPen.setInking(c.handle, inking); c.inking = inking }
+    }
+
+    /** The pen is above ([x], [y]): move the one hole there is to the chrome nearest it. */
+    private fun onPenAbove(x: Int, y: Int) {
+        if (contactLive) return
+        overChrome = exclusionRects.any { it.contains(x, y) }
+        claim?.let { c ->
+            val near = c.plan.holeNear(x, y)
+            if (near != c.hole) {
+                getLocationOnScreen(location)
+                val panel = near?.let { PanelMap.toPanel(it.offset(location[0], location[1]), c.screenHeight) }
+                HvPen.setHole(c.handle, panel)
+                c.hole = near
+            }
+        }
+        sync()
+    }
+
+    // ── The standing ink ─────────────────────────────────────────────────────
+
+    /** Ink of the service's is, or may be, on the glass. */
+    private var standing = false
+
+    /** The page changed while a stroke was in progress; lift when it ends. */
+    private var liftWanted = false
+    private var liftPosted = false
+
+    /** Set around the redraw that only adds the stroke just written. */
+    private var adding = false
+
+    private val liftRunnable = Runnable {
+        liftPosted = false
+        if (contactLive) liftWanted = true else dropStandingInk()
+    }
+
+    /** Lift the service's ink once the window has shown what is under it. */
+    private fun liftSoon() {
+        if (!standing) return
+        if (contactLive) { liftWanted = true; return }
+        liftWanted = false
+        if (liftPosted) return
+        liftPosted = true
+        // The frame is drawn between these two.
+        postOnAnimation { post(liftRunnable) }
+    }
+
+    private fun dropStandingInk() {
+        liftWanted = false
+        if (!standing) return
+        standing = false
+        HvPen.reset()
+        HvPen.setOverlay(false)
+    }
+
+    override fun redrawCommitted() {
+        super.redrawCommitted()
+        if (!adding) liftSoon()
+    }
+
+    override fun bakeAfterCommit() {
+        contactCommitted = true
+        adding = true
+        try { super.bakeAfterCommit() } finally { adding = false }
+    }
+
+    override fun onGestureStrokeConsumed() {
+        super.onGestureStrokeConsumed()
+        liftSoon()
+    }
+
+    /** Host chrome is about to show over the page, and the service's ink would lie on it. */
+    override fun releaseRender() = liftSoon()
+
+    // ── The contact ──────────────────────────────────────────────────────────
+
+    /** The service is painting this contact. Stays true while its lift is [held]. */
+    private var contactLive = false
+    private var contactCommitted = false
+
+    /** The lift, waiting for the service to say what it drew. */
+    private var held: MotionEvent? = null
+
+    /** What it said, as it came: panel coordinates. */
+    private var answer: FloatArray? = null
+
+    private val settleRunnable = Runnable {
+        Log.i(TAG, "no stroke from the pen service in $ANSWER_WAIT_MS ms; kept as captured")
+        settle()
+    }
+
+    private fun heard(raw: FloatArray) {
+        if (!contactLive) return
+        answer = raw
+        settle()
+    }
+
+    /** Let a held lift through, committing its stroke. */
+    private fun settle() {
+        val lift = held ?: return
+        held = null
+        removeCallbacks(settleRunnable)
+        try { super.onTouchEvent(lift) } finally { lift.recycle() }
+        endContact()
+    }
+
+    private fun endContact() {
+        if (!contactLive) return
+        contactLive = false
+        answer = null
+        // Ink on the glass that belongs to no stroke: a cancelled contact, or a gesture.
+        if (liftWanted || !contactCommitted) liftSoon()
+        if (claimStale) claimArea() else sync()
+    }
+
+    override fun committedPoints(captured: List<StrokePoint>): List<StrokePoint> {
+        val c = claim ?: return captured
+        val raw = answer?.takeIf { contactLive } ?: return captured
+        getLocationOnScreen(location)
+        val (dx, dy) = location
+        return ServiceStroke.merge(raw, captured) { px, py ->
+            PanelMap.screenX(py) - dx to PanelMap.screenY(px, c.screenHeight) - dy
+        } ?: captured
+    }
+
+    private fun startsLive(event: MotionEvent): Boolean {
+        val c = claim ?: return false
+        val x = event.x.toInt()
+        val y = event.y.toInt()
+        return c.inking == true && c.plan.area?.contains(x, y) == true &&
+            event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS &&
+            (event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) == 0 &&
+            exclusionRects.none { it.contains(x, y) }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        stylusOnly(event)?.let { only -> try { return onTouchEvent(only) } finally { only.recycle() } }
+        val type = event.getToolType(0)
+        if (type != MotionEvent.TOOL_TYPE_STYLUS && type != MotionEvent.TOOL_TYPE_ERASER) {
+            return super.onTouchEvent(event)
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                settle()
+                // A contact whose lift never came: its mark first, under its own state.
+                if (contactLive) { endLostContact(); endContact() }
+                answer = null
+                contactCommitted = false
+                contactLive = startsLive(event)
+                if (contactLive) {
+                    standing = true
+                    HvPen.setOverlay(true)
+                }
+            }
+            MotionEvent.ACTION_UP -> if (contactLive && answer == null) {
+                held = MotionEvent.obtain(event)
+                postDelayed(settleRunnable, ANSWER_WAIT_MS)
+                return true
+            }
+        }
+        val handled = super.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) endContact()
+        return handled
+    }
+
+    override fun onHoverEvent(event: MotionEvent): Boolean {
+        hover(event)
+        return super.onHoverEvent(event)
+    }
+
+    // A pointer-source hover comes here again as the same event; see the base.
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
+        if (!isPointerSourceHover(event)) hover(event)
+        return super.onGenericMotionEvent(event)
+    }
+
+    private fun hover(event: MotionEvent) {
+        when (event.actionMasked) {
+            // The view may have moved with nothing to say so; the pen's approach is early enough.
+            MotionEvent.ACTION_HOVER_ENTER -> { if (claim != null) claimArea(); onPenAbove(event.x.toInt(), event.y.toInt()) }
+            MotionEvent.ACTION_HOVER_MOVE -> onPenAbove(event.x.toInt(), event.y.toInt())
+        }
+    }
+
+    // ── The pen and the chrome ───────────────────────────────────────────────
+
+    override var tool: Tool
+        get() = super.tool
+        set(value) { settle(); super.tool = value; sync() }
+
+    override var penColor: Int
+        get() = super.penColor
+        set(value) { settle(); super.penColor = value; sync() }
+
+    override var penWidth: Float
+        get() = super.penWidth
+        set(value) { settle(); super.penWidth = value; sync() }
+
+    override var penStyle: StrokeStyle
+        get() = super.penStyle
+        set(value) { settle(); super.penStyle = value; sync() }
+
+    override var pageMode: PageMode
+        get() = super.pageMode
+        set(value) { settle(); super.pageMode = value }
+
+    override fun setExclusionRects(rects: List<Rect>) {
+        if (rects == exclusionRects) return
+        settle()
+        super.setExclusionRects(rects)
+        overChrome = false
+        liftSoon()
+        if (claim != null) claimArea()
+    }
+
+    // ── The page: a held lift goes first ─────────────────────────────────────
+
+    override fun loadStrokes(strokes: List<Stroke>) { settle(); super.loadStrokes(strokes) }
+    override fun addStrokes(strokes: List<Stroke>) { settle(); super.addStrokes(strokes) }
+    override fun removeStrokes(ids: Collection<String>) { settle(); super.removeStrokes(ids) }
+    override fun clear() { settle(); super.clear() }
+    override fun clearForContentSwap() { settle(); super.clearForContentSwap() }
+    override fun renderToBitmap(): Bitmap? { settle(); return super.renderToBitmap() }
+
+    /** Callable from any thread; only the main one can let the lift through. */
+    override fun getStrokes(): List<Stroke> {
+        if (Looper.myLooper() == Looper.getMainLooper()) settle()
+        return super.getStrokes()
+    }
+
+    override fun loadPageRaster(layer: RasterLayer, bitmap: Bitmap?) { settle(); super.loadPageRaster(layer, bitmap) }
+    override fun getPageRaster(layer: RasterLayer): Bitmap? { settle(); return super.getPageRaster(layer) }
+    override fun copyPageRaster(layer: RasterLayer, rect: Rect): Bitmap? { settle(); return super.copyPageRaster(layer, rect) }
+    override fun readPageRaster(layer: RasterLayer, rect: Rect): RasterPatch? { settle(); return super.readPageRaster(layer, rect) }
+    override fun swapPageRaster(layer: RasterLayer, patches: List<RasterPatch>) { settle(); super.swapPageRaster(layer, patches) }
+
+    // ── Lifecycle ────────────────────────────────────────────────────────────
+
+    /** [release] was called: a claim still posted must not take the pen back. */
+    private var gone = false
+
+    /** End any contact and let the service go. The page in the window has everything. */
+    private fun letGo() {
+        settle()
+        if (contactLive) { endLostContact(); endContact() }
+        releaseArea()
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        // Posted: the window's place on the screen is not settled inside a layout pass.
+        post { if (hasWindowFocus()) claimArea() }
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        // The system drops the area under its own popups, so a gain always claims afresh.
+        if (hasWindowFocus) post { if (hasWindowFocus()) claimArea() } else letGo()
+    }
+
+    override fun resumeDrawing() {
+        super.resumeDrawing()
+        claimArea()
+    }
+
+    override fun releaseForHandoff() {
+        letGo()
+        super.releaseForHandoff()
+    }
+
+    override fun onDetachedFromWindow() {
+        letGo()
+        super.onDetachedFromWindow()
+    }
+
+    override fun release() {
+        gone = true
+        letGo()
+        super.release()
+    }
+}

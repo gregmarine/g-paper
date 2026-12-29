@@ -618,6 +618,14 @@ class MainActivity : Activity() {
                 |  the lasso trail paint /dev/ebc too ("direct: ink+eraser+
                 |  trail (stroke page)"). Exports keep true greys either way.
             """.trimMargin()
+            "penstar" -> """
+                |PENSTAR ENGINE
+                |  Live ink: the firmware's pen service, for the black PEN
+                |  at 3 to 80 px. Its ink stays on the glass at pen-up with
+                |  the same stroke beneath it. Every other pen is drawn
+                |  live in the window by the shared base.
+                |  Side button and eraser end erase, with any tool.
+            """.trimMargin()
             else -> """
                 |GENERIC ENGINE
                 |  Ink runs the ordinary View pipeline — live and committed

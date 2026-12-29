@@ -12,6 +12,10 @@ Gradle multi-module project at repo root:
 - `gpaper-core` — public API + generic Canvas engine (`com.symmetricalpalmtree.gpaper.core`)
 - `gpaper-onyx` — BOOX adapter (`…gpaper.onyx`), depends on core
 - `gpaper-ratta` — Supernote adapter (`…gpaper.ratta`), depends on core
+- `gpaper-penstar` — Penstar adapter (`…gpaper.penstar`), depends on core. In progress on the
+  `penstar` branch; device knowledge in `probe-penstar/README.md`. **Never send the pen service a
+  pen, status, colour or width the walk has not proved** — it runs in `system_server`, checks
+  nothing, and pen 4 crashed Android. A new model joins `WALKED_MODELS` only after a probe walk.
 - `demo` — demo app (`com.symmetricalpalmtree.gpaper.demo`)
 
 Docs (Phase 8, all under `docs/` + the root `README.md`): `api.md` (host-facing surface, guided

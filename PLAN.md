@@ -3533,3 +3533,15 @@ that keeps the decisions recorded above.
   on `bakeAfterCommit(stroke)`.
 
 888 tests (444 a variant; 7 new, `MarkerTrimTest`). Gate: Greg's Nomad walk through Soil.
+
+### Penstar engine — in progress (branch `penstar`, unversioned)
+
+`gpaper-penstar`, for the eNote Mini, from the probe's walk (`probe-penstar/README.md`). First
+step, granted by Greg 2026-12-29: the even black pen by the pen service (pen 15), the eraser end
+and the side button through the base, the "Ink under" hand-over, tried in the demo. One new core
+seam, `committedPoints` (identity elsewhere). Edge bars shrink the claimed area; of floating
+chrome the service holds one hole, moved to the piece nearest the pen as it hovers.
+
+12 new JVM tests. **No hand has been on it yet.** To watch on the first walk: the hold at pen-up,
+whether turning the pen off for a tool change disturbs standing ink, the moving hole, widths
+other than 6. Not started: the textured pens, greys (refresh mode), the buttons, Soil.

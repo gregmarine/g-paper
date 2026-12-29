@@ -31,6 +31,7 @@ repositories. Toolchain floor: minSdk 29, Java/Kotlin target 17.
 |---|---|---|
 | Generic Android only (phones, tablets, emulator) | `gpaper-core` | none |
 | + Supernote (Ratta) | + `gpaper-ratta` | **none** — zero added dependencies |
+| + Penstar (eNote Mini) | + `gpaper-penstar` | **none** — `PenstarEngine.register()`; in progress |
 | + BOOX (Onyx) | + `gpaper-onyx` | BOOX maven repo, jetifier, manifest label override, native-lib packaging (below) |
 
 The adapters depend on core (`api` scope), so adding an adapter pulls core automatically.

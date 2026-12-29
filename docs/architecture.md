@@ -33,7 +33,8 @@ device views subclass it:
 ```
 CanvasPaperView (core)         ← the generic engine, and the base class
 ├── OnyxPaperView (gpaper-onyx)
-└── RattaPaperView (gpaper-ratta)
+├── RattaPaperView (gpaper-ratta)
+└── PenstarPaperView (gpaper-penstar)
 ```
 
 The base owns: the stroke model working copy, committed-layer rendering, live-stroke drawing,
@@ -51,6 +52,13 @@ end (frames presented during a live raw contact are withheld), Ratta via the ges
 clear ladder. A smart lasso switches `tool` to `LASSO` through the normal setter, so the
 engines' proven tool-boundary handoffs run unchanged, and restores `PEN` when the session's
 selection lifecycle ends.
+
+Penstar's answer is the simplest (**Ink under**): its pen service's ink stays on the glass at
+pen-up and the same stroke is drawn in the window beneath it, so nothing changes. To be the same
+stroke it must be the service's own path, which arrives a few milliseconds after the lift: the
+lift is held back for it (60 ms at most) and `committedPoints` puts it in place of the captured
+one. The standing ink is lifted only when the page changes under it, after the frame that shows
+the change. Pens the service cannot match are drawn live in the window by the base.
 
 Device engines override protected seams only — where the ink pixels come from and how the EPD
 panel is handed off. They contribute trail chrome and firmware plumbing, never model logic.
