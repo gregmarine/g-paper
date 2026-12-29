@@ -81,8 +81,11 @@ class MainActivity : Activity() {
 
     /** Runs a panel test off the main thread with the live ink out of the way. */
     private fun panelTest(test: Panel.((String) -> Unit) -> Unit) {
-        val say = { s: String -> main.post { page.say(s) }; Unit }
+        // Logged, never shown: any redraw of the window sends the system's own frame over ours. The
+        // wait lets the tap's redraw reach the panel first.
+        val say = { s: String -> Log.i(TAG, s); Unit }
         io.execute {
+            Thread.sleep(2000)
             val p = Panel.open(say) ?: return@execute
             try { p.test(say) } finally { p.close() }
         }
