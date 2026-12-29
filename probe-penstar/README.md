@@ -123,6 +123,7 @@ Double presses arrive as two presses. While the popup is up the pen service drop
 
 - **Status 1 is a dashed loop** (Skia dash 6 on, 12 off), read from the service's own library: the note app sends it for
   its lasso and for its area eraser, colour 1, and calls reset 300 ms after the lift. The probe called it "area eraser".
+- **No hover at all**: not one hover event reached an app in the whole walk. Nothing warns of a contact before it lands.
 - **Release (2) can take half a second**: the service ends its drawing thread before it answers. Move an area with 3 instead.
 
 ## Not yet tried

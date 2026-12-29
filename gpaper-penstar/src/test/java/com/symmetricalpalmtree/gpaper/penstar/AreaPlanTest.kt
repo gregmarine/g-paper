@@ -1,6 +1,7 @@
 package com.symmetricalpalmtree.gpaper.penstar
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,34 +12,34 @@ class AreaPlanTest {
     @Test fun `no chrome leaves the whole view and no hole`() {
         val p = AreaPlan.of(view, emptyList())
         assertEquals(view, p.area)
-        assertNull(p.holeNear(10, 10))
+        assertNull(p.hole)
     }
 
     @Test fun `bars along the edges make the area smaller`() {
         val p = AreaPlan.of(view, listOf(Box(0, 0, 1404, 100), Box(0, 1800, 1404, 1872), Box(0, 100, 80, 1800)))
         assertEquals(Box(80, 100, 1404, 1800), p.area)
-        assertTrue(p.holes.isEmpty())
+        assertNull(p.hole)
     }
 
     @Test fun `a bar brought to the edge by another is taken off too`() {
         val p = AreaPlan.of(view, listOf(Box(0, 100, 1404, 160), Box(0, 0, 1404, 100)))
         assertEquals(Box(0, 160, 1404, 1872), p.area)
-        assertTrue(p.holes.isEmpty())
+        assertNull(p.hole)
     }
 
-    @Test fun `floating chrome is a hole, and the nearest one is chosen`() {
-        val a = Box(100, 100, 200, 200)
-        val b = Box(1000, 1500, 1200, 1700)
-        val p = AreaPlan.of(view, listOf(a, b))
+    @Test fun `the hole goes round all floating chrome`() {
+        val p = AreaPlan.of(view, listOf(Box(100, 100, 200, 200), Box(1000, 1500, 1200, 1700)))
         assertEquals(view, p.area)
-        assertEquals(a, p.holeNear(300, 150))
-        assertEquals(b, p.holeNear(900, 1400))
-        assertEquals(b, p.holeNear(1100, 1600))
+        assertEquals(Box(100, 100, 1200, 1700), p.hole)
+        assertTrue(p.inks(50, 50))
+        assertFalse(p.inks(150, 150))
+        assertFalse("between two pieces is the window's", p.inks(600, 800))
+        assertFalse(p.inks(2000, 50))
     }
 
     @Test fun `chrome past the edge is cut to the area, and outside it is dropped`() {
         val p = AreaPlan.of(view, listOf(Box(1300, 50, 1500, 90), Box(1500, 0, 1600, 50)))
-        assertEquals(listOf(Box(1300, 50, 1404, 90)), p.holes)
+        assertEquals(Box(1300, 50, 1404, 90), p.hole)
     }
 
     @Test fun `chrome over everything leaves nothing`() {

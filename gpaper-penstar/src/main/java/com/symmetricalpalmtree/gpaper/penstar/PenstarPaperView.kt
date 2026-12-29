@@ -10,11 +10,14 @@ import android.util.DisplayMetrics
 import android.util.Log
 import android.view.MotionEvent
 import android.view.Surface
+import android.view.ViewTreeObserver
 import com.symmetricalpalmtree.gpaper.core.PageMode
 import com.symmetricalpalmtree.gpaper.core.RasterLayer
 import com.symmetricalpalmtree.gpaper.core.RasterPatch
 import com.symmetricalpalmtree.gpaper.core.Tool
 import com.symmetricalpalmtree.gpaper.core.canvas.CanvasPaperView
+import com.symmetricalpalmtree.gpaper.core.model.Bounds
+import com.symmetricalpalmtree.gpaper.core.model.OrientedBox
 import com.symmetricalpalmtree.gpaper.core.model.Stroke
 import com.symmetricalpalmtree.gpaper.core.model.StrokePoint
 import com.symmetricalpalmtree.gpaper.core.model.StrokeStyle
@@ -77,7 +80,6 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         @Volatile
         var handle: Long = 0L
             private set
-        var hole: Box? = null
         var width = 0
         var inking: Boolean? = null
         var loop: Boolean? = null
@@ -101,9 +103,6 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     /** The area has to be claimed afresh, but a stroke is in it. */
     private var claimStale = false
 
-    /** The pen hovers where nothing may be drawn: host chrome, or a selection it would drag. */
-    private var muted = false
-
     private val location = IntArray(2)
 
     private fun Rect.toBox() = Box(left, top, right, bottom)
@@ -125,7 +124,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val plan = AreaPlan.of(visible ?: Box(0, 0, 0, 0), exclusionRects.map { it.toBox() })
         val wanted = plan.area?.offset(x, y)
         val now = claim
-        if (now != null && now.screen == wanted && now.plan.holes == plan.holes) { sync(); return }
+        if (now != null && now.screen == wanted && now.plan == plan) { sync(); return }
         if (wanted == null) { releaseArea(); return }
         if (now != null && now.screenHeight == metrics.heightPixels) {
             // Moved, not claimed afresh: letting go of an area costs the service half a second.
@@ -135,14 +134,14 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
                 val panel = PanelMap.toPanel(wanted, now.screenHeight)
                 now.tell { setArea(it, panel) }
             }
-            now.hole = null
-            now.tell { setHole(it, null) }
-            Log.i(TAG, "moved to $wanted, ${plan.holes.size} holes")
+            Log.i(TAG, "moved to $wanted, hole ${plan.hole}")
         } else {
             releaseArea()
             claim = Claim(wanted, plan, metrics.heightPixels).also { it.open() }
-            Log.i(TAG, "claimed $wanted, ${plan.holes.size} holes")
+            Log.i(TAG, "claimed $wanted, hole ${plan.hole}")
         }
+        val hole = plan.hole?.let { PanelMap.toPanel(it.offset(x, y), metrics.heightPixels) }
+        claim?.tell { setHole(it, hole) }
         sync()
     }
 
@@ -162,34 +161,26 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
             maxOf(Color.red(c), Color.green(c), Color.blue(c)) <= BLACK_MAX
     }
 
-    /** Tell the service about the pen, where that has changed. */
+    /**
+     * Tell the service about the pen, where that has changed.
+     *
+     * It must be right **before** the pen lands: the service starts drawing with the contact,
+     * and this device reports no hover to warn of one. So while a selection is up the service
+     * is off altogether — the next contact may be a drag of it — and a new loop drawn then is
+     * the window's.
+     */
     private fun sync() {
         val c = claim ?: return
         val loop = tool == Tool.LASSO || tool == Tool.LASSO_ERASER
-        val inking = !muted && (loop || tool == Tool.PEN && serviceCanDraw())
+        val inking = if (loop) !hasActiveSelection else tool == Tool.PEN && serviceCanDraw()
+        // Never on under a pen already down: it would join in part way. The lift asks again.
+        if (inking && c.inking != true && isPenDown) return
         if (inking && c.loop != loop) { c.loop = loop; c.tell { setLoop(it, loop) } }
         if (inking && !loop) {
             val w = penWidth.roundToInt()
             if (c.width != w) { c.width = w; c.tell { setWidth(it, w) } }
         }
         if (c.inking != inking) { c.inking = inking; c.tell { setInking(it, inking) } }
-    }
-
-    /** The pen is above ([x], [y]): move the one hole there is to the chrome nearest it. */
-    private fun onPenAbove(x: Int, y: Int) {
-        if (contactLive) return
-        muted = exclusionRects.any { it.contains(x, y) } ||
-            tool == Tool.LASSO && selectionBoxContains(x.toFloat(), y.toFloat())
-        claim?.let { c ->
-            val near = c.plan.holeNear(x, y)
-            if (near != c.hole) {
-                getLocationOnScreen(location)
-                val panel = near?.let { PanelMap.toPanel(it.offset(location[0], location[1]), c.screenHeight) }
-                c.hole = near
-                c.tell { setHole(it, panel) }
-            }
-        }
-        sync()
     }
 
     // ── The standing ink ─────────────────────────────────────────────────────
@@ -255,6 +246,9 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     private var contactLoop = false
     private var contactCommitted = false
 
+    /** The window is drawing this contact, but the service may have drawn in it as well. */
+    private var contactStray = false
+
     /** The lift, waiting for the service to say what it drew. */
     private var held: MotionEvent? = null
 
@@ -282,7 +276,11 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     }
 
     private fun endContact() {
-        if (!contactLive) return
+        if (!contactLive) {
+            if (contactStray) { contactStray = false; standing = true; liftSoon() }
+            if (claimStale) claimArea() else sync()
+            return
+        }
         contactLive = false
         answer = null
         // Ink on the glass that belongs to no stroke: a loop, a cancelled contact, a gesture.
@@ -304,12 +302,14 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val c = claim ?: return false
         val x = event.x.toInt()
         val y = event.y.toInt()
-        return c.handle != 0L && c.inking == true && c.plan.area?.contains(x, y) == true &&
-            event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS &&
-            (event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) == 0 &&
-            exclusionRects.none { it.contains(x, y) } &&
-            !(tool == Tool.LASSO && selectionBoxContains(event.x, event.y))
+        return serviceAwake(event) && c.plan.inks(x, y) && exclusionRects.none { it.contains(x, y) }
     }
+
+    /** The service answers to this contact: on, and the nib with no button held. */
+    private fun serviceAwake(event: MotionEvent): Boolean =
+        claim?.let { it.handle != 0L && it.inking == true } == true &&
+            event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS &&
+            (event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) == 0
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -327,6 +327,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
                 contactCommitted = false
                 contactLive = startsLive(event)
                 contactLoop = contactLive && tool != Tool.PEN
+                contactStray = !contactLive && serviceAwake(event)
                 if (contactLive) {
                     standing = true
                     HvPen.io { setOverlay(true) }
@@ -341,25 +342,6 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val handled = super.onTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) endContact()
         return handled
-    }
-
-    override fun onHoverEvent(event: MotionEvent): Boolean {
-        hover(event)
-        return super.onHoverEvent(event)
-    }
-
-    // A pointer-source hover comes here again as the same event; see the base.
-    override fun onGenericMotionEvent(event: MotionEvent): Boolean {
-        if (!isPointerSourceHover(event)) hover(event)
-        return super.onGenericMotionEvent(event)
-    }
-
-    private fun hover(event: MotionEvent) {
-        when (event.actionMasked) {
-            // The view may have moved with nothing to say so; the pen's approach is early enough.
-            MotionEvent.ACTION_HOVER_ENTER -> { if (claim != null) claimArea(); onPenAbove(event.x.toInt(), event.y.toInt()) }
-            MotionEvent.ACTION_HOVER_MOVE -> onPenAbove(event.x.toInt(), event.y.toInt())
-        }
     }
 
     // ── The pen and the chrome ───────────────────────────────────────────────
@@ -388,10 +370,22 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         if (rects == exclusionRects) return
         settle()
         super.setExclusionRects(rects)
-        muted = false
         liftSoon()
         if (claim != null) claimArea()
     }
+
+    // A selection coming or going turns the lasso's loop off or on (see [sync]).
+
+    override fun clearSelection() { super.clearSelection(); sync() }
+    override fun setSelection(strokeIds: Set<String>, contentIds: Set<String>, bounds: Bounds) {
+        super.setSelection(strokeIds, contentIds, bounds)
+        sync()
+    }
+    override fun beginTransform(contentId: String, box: OrientedBox, aspectLocked: Boolean, minSizePx: Float) {
+        super.beginTransform(contentId, box, aspectLocked, minSizePx)
+        sync()
+    }
+    override fun endTransform() { super.endTransform(); sync() }
 
     // ── The page: a held lift goes first ─────────────────────────────────────
 
@@ -426,6 +420,14 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         releaseArea()
     }
 
+    /** The view can be moved without being resized, and nothing else says so. */
+    private val layoutListener = ViewTreeObserver.OnGlobalLayoutListener { if (claim != null) claimArea() }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnGlobalLayoutListener(layoutListener)
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         // Posted: the window's place on the screen is not settled inside a layout pass.
@@ -449,6 +451,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     }
 
     override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnGlobalLayoutListener(layoutListener)
         letGo()
         super.onDetachedFromWindow()
     }

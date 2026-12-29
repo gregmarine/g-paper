@@ -3539,9 +3539,9 @@ that keeps the decisions recorded above.
 `gpaper-penstar`, for the eNote Mini, from the probe's walk (`probe-penstar/README.md`). First
 step, granted by Greg 2026-12-29: the even black pen by the pen service (pen 15), the eraser end
 and the side button through the base, the "Ink under" hand-over, tried in the demo. One new core
-seam, `committedPoints` (identity elsewhere). Edge bars shrink the claimed area; of floating
-chrome the service holds one hole, moved to the piece nearest the pen as it hovers.
+seam, `committedPoints` (identity elsewhere). Edge bars shrink the claimed area; the
+service's one hole goes round all floating chrome (MINI reports no hover, so nothing can be decided
+as the pen nears). The lassoes' loop is the service's dashed line, off while a selection is up.
 
-12 new JVM tests. **No hand has been on it yet.** To watch on the first walk: the hold at pen-up,
-whether turning the pen off for a tool change disturbs standing ink, the moving hole, widths
-other than 6. Not started: the textured pens, greys (refresh mode), the buttons, Soil.
+12 new JVM tests. Greg's walk, 2026-12-29: writing, eraser end, side button, widths 3 to 16, tool
+changes, the lasso and its drag. Still to walk: floating chrome, leaving and returning. Not started: the textured pens, greys (refresh mode), the buttons, Soil.

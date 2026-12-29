@@ -12,41 +12,39 @@ internal data class Box(val left: Int, val top: Int, val right: Int, val bottom:
 
     fun offset(dx: Int, dy: Int) = Box(left + dx, top + dy, right + dx, bottom + dy)
 
-    /** Squared distance from a point to this rect; 0 inside. */
-    fun distanceSq(x: Int, y: Int): Long {
-        val dx = maxOf(left - x, 0, x - (right - 1)).toLong()
-        val dy = maxOf(top - y, 0, y - (bottom - 1)).toLong()
-        return dx * dx + dy * dy
-    }
+    fun union(o: Box) =
+        Box(minOf(left, o.left), minOf(top, o.top), maxOf(right, o.right), maxOf(bottom, o.bottom))
 }
 
 /**
  * Fitting the host's exclusion rects to a service that gives one area **one** hole.
  *
  * A bar along an edge is no hole at all — the area is simply made smaller — and that is what
- * most chrome is. Whatever is left floats over the page; of those the service can hold one,
- * so [holeNear] names the one the pen is nearest, and the view asks again as the pen hovers.
+ * most chrome is. Whatever is left floats over the page, and the hole is drawn round all of
+ * it: this device reports no hover, so there is no moment before a contact at which to pick
+ * one. A stroke begun between two pieces of chrome is then the window's to draw.
  */
-internal class AreaPlan private constructor(
+internal data class AreaPlan(
     /** Where the pen may ink, or null when nothing is left. View coordinates, as all here. */
     val area: Box?,
-    /** The exclusions inside [area] that no trimming could take off. */
-    val holes: List<Box>,
+    /** Round every exclusion inside [area] that no trimming could take off; null with none. */
+    val hole: Box?,
 ) {
-    fun holeNear(x: Int, y: Int): Box? = holes.minByOrNull { it.distanceSq(x, y) }
+    /** Whether the service inks a stroke that begins here. */
+    fun inks(x: Int, y: Int): Boolean = area?.contains(x, y) == true && hole?.contains(x, y) != true
 
     companion object {
         fun of(view: Box, exclusions: List<Box>): AreaPlan {
-            var area = view.takeUnless { it.isEmpty } ?: return AreaPlan(null, emptyList())
+            var area = view.takeUnless { it.isEmpty } ?: return AreaPlan(null, null)
             var left = exclusions
             // Taking one bar off can bring another to the edge, so until nothing moves.
             while (true) {
                 left = left.filter { it.intersect(area) != null }
                 val next = left.firstNotNullOfOrNull { trim(area, it) } ?: break
-                if (next.isEmpty) return AreaPlan(null, emptyList())
+                if (next.isEmpty) return AreaPlan(null, null)
                 area = next
             }
-            return AreaPlan(area, left.mapNotNull { it.intersect(area) })
+            return AreaPlan(area, left.mapNotNull { it.intersect(area) }.reduceOrNull(Box::union))
         }
 
         /** [area] without [bar] when the bar spans one whole side of it; null when it does not. */
