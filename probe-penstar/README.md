@@ -54,6 +54,16 @@ Every pen: no visible lag, ink right under the nib, no change at pen-up.
 | 20 | between gel and ballpoint, spotty when light; not a fountain pen | more solid, slightly thicker | 1–6 |
 | 22 | dip pen: down strokes thinner than strokes to the right | little | 6 throughout |
 
+### Areas and the side button (Greg, 2026-12-29)
+
+- **The hole** (one per area): no ink inside, ink resumes past it, edges exact by eye. The app still gets the whole stroke.
+- **Two areas:** both ink normally, but a stroke belongs to the area it starts in. Its live ink does not
+  resume in the other area after crossing the gap, in either direction.
+- **Side button** (B5 stylus), held or pressed mid-stroke: `BTN_STYLUS`, Android button state 32, with
+  `ACTION_BUTTON_PRESS`/`RELEASE`. The tool type stays stylus and the points keep coming. The service treats it as
+  its eraser: no live ink, and a stroke under way stops inking at the press. It erased nothing.
+- Clicked in the air, about 1 cm up, the button sent nothing at all: it only reports with the nib down.
+
 ## Still to be walked by hand
 
 The hand-over at pen-up · the hole ·
