@@ -122,16 +122,13 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val visible = Box(0, 0, width, height)
             .intersect(Box(0, 0, metrics.widthPixels, metrics.heightPixels).offset(-x, -y))
         val plan = AreaPlan.of(visible ?: Box(0, 0, 0, 0), exclusionRects.map { it.toBox() })
-        val wanted = plan.area?.offset(x, y)
         val now = claim
+        // The host may block the whole page, a menu open over it. The area is claimed and kept
+        // all the same, switched off ([sync]): claiming it as the menu closes would cost the
+        // first strokes, and a page that wakes up blocked would never have it at all.
+        val wanted = plan.area?.offset(x, y) ?: visible?.let { now?.screen ?: it.offset(x, y) }
         if (now != null && now.screen == wanted && now.plan == plan) { sync(); return }
-        if (wanted == null) {
-            // The host blocks the whole page, a menu open over it: off, but kept. Claiming
-            // afresh would cost the first strokes after the menu closes.
-            now?.plan = plan
-            sync()
-            return
-        }
+        if (wanted == null) { releaseArea(); return }
         if (now != null && now.screenHeight == metrics.heightPixels) {
             // Moved, not claimed afresh: letting go of an area costs the service half a second.
             now.plan = plan
