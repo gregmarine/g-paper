@@ -90,7 +90,8 @@ class MainActivity : Activity() {
     private class Sample(val x: Float, val y: Float, val p: Float)
 
     private inner class Page(c: Context) : View(c) {
-        private val pens = listOf(1, 2, 6, 15, 20, 22) + (0..31).filter { it !in listOf(1, 2, 6, 15, 20, 22) }
+        private val pens = HvPen.PENS
+        private val statuses = listOf(0, 1, 4)   // the vendor's own: pen, area eraser, side button
         private val widths = listOf(3, 6, 12, 24, 40)
         private val modes = listOf("7", "8", "9", "12", "13", "14", "15")
         private var pen = 0; private var width = 1; private var color = 1; private var status = 0
@@ -102,7 +103,7 @@ class MainActivity : Activity() {
             Control({ "Pen ${pens[pen]}" }) { pen = step(pen, it, pens.size); applyPen() },
             Control({ "Width ${widths[width]}" }) { width = step(width, it, widths.size); applyPen() },
             Control({ "Colour $color" }) { color = 1 + step(color - 1, it, 5); applyPen() },
-            Control({ "Status $status" }) { status = step(status, it, 5); applyPen() },
+            Control({ "Status ${statuses[status]}" }) { status = step(status, it, statuses.size); applyPen() },
             Control({ "Live ${if (live) "on" else "off"}" }) { live = !live; applyPen() },
             Control({ "Ink ${if (keep) "kept" else "lifted"}" }) { keep = !keep },
             Control({ listOf("One area", "One + hole", "Two areas")[areas] }) { release(); areas = step(areas, it, 3); claim() },
@@ -162,10 +163,10 @@ class MainActivity : Activity() {
         private fun applyPen() {
             for (a in claimed) {
                 HvPen.pen(a.handle, pens[pen]); HvPen.width(a.handle, widths[width])
-                HvPen.color(a.handle, color); HvPen.status(a.handle, status)
+                HvPen.color(a.handle, color); HvPen.status(a.handle, statuses[status])
                 HvPen.active(a.handle, live); HvPen.enable(a.handle, live)
             }
-            Log.i(TAG, "pen=${pens[pen]} width=${widths[width]} colour=$color status=$status live=$live")
+            Log.i(TAG, "pen=${pens[pen]} width=${widths[width]} colour=$color status=${statuses[status]} live=$live")
         }
 
         /** The service's own account of the stroke, against ours: same place, how many points, what widths. */

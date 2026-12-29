@@ -65,7 +65,13 @@ object HvPen {
     /** One hole per area; all zeros lifts it. */
     fun hole(h: Long, panel: Rect) = send(4) { writeLong(h); rect(panel) }
     fun status(h: Long, v: Int) = send(5) { writeLong(h); writeInt(v) }
-    fun pen(h: Long, v: Int) = send(6) { writeLong(h); writeInt(v) }
+    /**
+     * The pens the vendor's own note app sends, and the only ones ever sent from here. The service
+     * runs inside system_server and does not check the number: pen 4 has no brush behind it, and
+     * asking for it crashed the whole Android system (eNote Mini, 2026-12-29). Never sweep these.
+     */
+    val PENS = listOf(1, 2, 6, 15, 20, 22)
+    fun pen(h: Long, v: Int) { require(v in PENS) { "pen $v is not known to be safe" }; send(6) { writeLong(h); writeInt(v) } }
     fun width(h: Long, v: Int) = send(7) { writeLong(h); writeInt(v) }
     fun color(h: Long, v: Int) = send(8) { writeLong(h); writeInt(v) }
     fun enable(h: Long, on: Boolean) = send(9) { writeLong(h); writeInt(if (on) 1 else 0) }

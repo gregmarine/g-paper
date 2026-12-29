@@ -32,8 +32,17 @@ First device: Penstar eNote Mini (`HANVON` / `N10mini`, Android 14, RK3576, 1404
   not yet recorded.**
 - The system moves an unknown app to mode 13 (A2 dither) shortly after it opens.
 
+- **Never send an unknown pen number.** The service lives in `system_server` and does not check it.
+  Pen 4 (no brush behind it) crashed the whole Android system: SIGSEGV in `SetPenStyle`. The probe
+  now sends only the vendor's own 1, 2, 6, 15, 20, 22, and only the vendor's statuses.
+- Pressure: raw values up to 1023 with a finest step of 1. The kernel offers 1,024 levels, not 8k.
+- Points: about 250 a second, all of them in the MotionEvents, with fractions of a pixel.
+- Tilt: always 0.
+- The service's stroke starts at the same place as ours to the pixel, but holds different points (its own
+  smoothing), and its widths follow the pen's brush: the finest 1.02, up to the width asked for (pen 2: twice it).
+
 ## Still to be walked by hand
 
-Live ink and each pen · the hand-over at pen-up · the hole · pressure levels (sold as 8k; the kernel
-says 1,024) · tilt · the side button and the eraser end · the five buttons, in the window
+What the hand and eye say of the live ink and each pen · the hand-over at pen-up · the hole ·
+the side button and the eraser end · the five buttons, in the window
 and in the key filter (`KeyService`, off until turned on in Accessibility).
