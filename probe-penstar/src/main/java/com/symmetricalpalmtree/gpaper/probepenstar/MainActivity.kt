@@ -69,8 +69,8 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         page.say("key: ${describe(event)}")
-        // Watched, never kept: Back still leaves and volume still works.
-        return super.dispatchKeyEvent(event)
+        // Kept, as an app of ours would: no volume panel, and Back does not leave. The way out is Exit.
+        return true
     }
 
     private fun setMode(v: String) {

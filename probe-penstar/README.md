@@ -64,6 +64,22 @@ Every pen: no visible lag, ink right under the nib, no change at pen-up.
   its eraser: no live ink, and a stroke under way stops inking at the press. It erased nothing.
 - Clicked in the air, about 1 cm up, the button sent nothing at all: it only reports with the nib down.
 
+### The eraser end (Greg, 2026-12-29)
+
+Arrives as its own tool type (eraser, `BTN_TOOL_RUBBER`), with no pressure on the wire. No live ink, and it
+erases nothing by itself; the nib writes normally straight after.
+
+### The five side buttons, top to bottom
+
+MINI's own popup (a hold of button 1) names them: Prev Pg, Next Pg, Back, SysMenu, Refresh.
+
+| button | scan | reaches the window as | when | held |
+|---|---|---|---|---|
+| 1 | 0x254 | `VOLUME_UP`, down and up together | about 0.2 s after release | the system's popup after 0.5 s; nothing to the app |
+| 2 | 0x255 | `VOLUME_DOWN`, down and up together | at the press | the same single event, no repeat, no popup |
+
+Double presses arrive as two presses. While the popup is up the pen service drops our area; it is claimed again after.
+
 ## Still to be walked by hand
 
 The hand-over at pen-up · the hole ·
