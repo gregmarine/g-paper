@@ -112,7 +112,8 @@ Double presses arrive as two presses. While the popup is up the pen service drop
   halves goes wrong from level 8 up. The ink layer is 0x00 black, 0xff nothing. A frame's x runs from the screen's top
   (x = y, y = 1404 - x), the other way round from the pen service's areas.
 - **Grey bands** (our bytes as a frame, 0x7000 and 0x7001): reached the glass (first try: levels 0 to 7 right, 8 up wrong as
-  above). A redraw of any window replaces them, and the system put its own frame back by itself a few seconds later.
+  above; then all sixteen, smooth, black at the top, in Greg's photo). Sent every 2 s it flashed now and then; slight
+  ghosting after. A redraw of any window replaces them, and the system put its own frame back by itself a few seconds later.
 - In mode 13 Android's own greys reach the frame as pure black and white dots.
 
 ## Still to be walked by hand
