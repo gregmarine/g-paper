@@ -3546,5 +3546,5 @@ whole page (Greg, 2026-12-29: nothing is written then, a tap only closes it, at 
 kept meanwhile.
 
 12 new JVM tests. Greg's walk, 2026-12-29: writing, eraser end, side button, widths 3 to 16, tool
-changes, the lasso and its drag, a refresh, a popup, leaving and returning, menus, sleep. Still to
-walk: smart lasso and scribble. Not started: the textured pens, greys (refresh mode), the buttons, Soil.
+changes, the lasso and its drag, a refresh, a popup, leaving and returning, menus, sleep,
+smart lasso and scribble: 13 tests, all passed. Not started: the textured pens, greys (refresh mode), the buttons, Soil.
