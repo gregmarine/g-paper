@@ -3548,6 +3548,6 @@ kept meanwhile.
 12 new JVM tests. Greg's walk, 2026-12-29: writing, eraser end, side button, widths 3 to 16, tool
 changes, the lasso and its drag, a refresh, a popup, leaving and returning, menus, sleep,
 smart lasso and scribble: 13 tests, all passed. Greys (tests 14 and 15): previewed live with the
-service's two dot patterns, the true grey shown when the hand pauses. They need the panel in mode 7 with
-no added contrast; Greg sets that per app in the tablet's own settings, and the engine never does
-(2026-12-29). Not started: the textured pens, the buttons, Soil.
+service's two dot patterns, the true grey shown when the hand pauses. They need the panel in mode 7;
+Greg sets that per app in the tablet's own settings, with the contrast left at its default (test 16),
+and the engine never does (2026-12-29). Not started: the textured pens, the buttons, Soil.
