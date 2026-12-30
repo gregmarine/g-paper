@@ -126,6 +126,13 @@ Double presses arrive as two presses. While the popup is up the pen service drop
 - **No hover at all**: not one hover event reached an app in the whole walk. Nothing warns of a contact before it lands.
 - **Release (2) can take half a second**: the service ends its drawing thread before it answers. Move an area with 3 instead.
 
+- **The note app's own inks** (Greg wrote with each, the log read, 2026-12-29): pencil, ballpoint, brush, pen, dip pen,
+  marker; fourteen colours. Live it sends colour 1 for black, 2 for white and 3 for all twelve others: one dot pattern.
+  In the service's library 3 is every other pixel black, 4 one pixel in four, 5 as 3.
+- **Mode and contrast are kept per app by SystemUI** (`EinkSettingsProvider`): an unknown app gets mode 13 and contrast 5.0
+  (`debug.sys.clr_adj_contrast`), the launcher and the note app mode 7, the launcher contrast 0. A `#505050` stroke looked
+  black in 13 with 5.0. Both are properties the `eink` binder sets (5), and SystemUI sets them again at every app change.
+
 ## Not yet tried
 
 Our own drawing matched to the textured pens (1, 6, 20, 22), with Ink under · pens 20 and 22 wider
