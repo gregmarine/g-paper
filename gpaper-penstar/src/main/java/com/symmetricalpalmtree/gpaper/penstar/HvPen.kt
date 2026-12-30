@@ -17,8 +17,8 @@ import android.util.Log
  * stroke it drew.
  *
  * **The service lives in `system_server` and validates nothing.** Pen 4 crashed Android
- * outright. So nothing here takes a pen number, a status or a colour: only the values the
- * walk proved are ever sent, and [setWidth] refuses anything outside what the vendor's own
+ * outright. So nothing here takes a pen number, a status or a colour number: only values the
+ * walk or the vendor's own note app proved are ever sent, and [setWidth] refuses anything outside what the vendor's own
  * note app sends that pen.
  *
  * **Everything goes through [io], in order.** Giving an area up makes the service end its
@@ -32,7 +32,6 @@ internal object HvPen {
 
     /** The solid, even-width pen. */
     private const val PEN_EVEN = 15
-    private const val COLOR_BLACK = 1
     private const val STATUS_PEN = 0
 
     /** The service's own dashed loop: the vendor's note app sends it for its lasso and its area eraser. */
@@ -126,11 +125,10 @@ internal object HvPen {
     fun setHole(handle: Long, panel: Box?) =
         send(4) { writeLong(handle); box(panel ?: Box(0, 0, 0, 0)) }
 
-    /** Arm the even black pen: the only one this engine uses. */
-    fun armPen(handle: Long) {
-        send(6) { writeLong(handle); writeInt(PEN_EVEN) }
-        send(8) { writeLong(handle); writeInt(COLOR_BLACK) }
-    }
+    /** Arm the even pen: the only one this engine uses. */
+    fun armPen(handle: Long) = send(6) { writeLong(handle); writeInt(PEN_EVEN) }
+
+    fun setInk(handle: Long, ink: LiveInk) = send(8) { writeLong(handle); writeInt(ink.code) }
 
     /** Draw a dashed loop, or ink with the armed pen. */
     fun setLoop(handle: Long, on: Boolean) =

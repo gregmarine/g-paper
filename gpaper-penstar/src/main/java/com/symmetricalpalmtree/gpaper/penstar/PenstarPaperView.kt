@@ -3,7 +3,6 @@ package com.symmetricalpalmtree.gpaper.penstar
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Color
 import android.graphics.Rect
 import android.os.Looper
 import android.util.DisplayMetrics
@@ -40,9 +39,10 @@ import kotlin.math.roundToInt
  *    page turn, chrome opening over it — and then only after the frame that shows the change
  *    ([liftSoon]), never under a stroke in progress.
  *
- * The service is used where its mark is the mark that bakes: [StrokeStyle.PEN], black, at the
- * widths it is known to take. Any other pen is drawn live in the window by the base, which is
- * slower and exact.
+ * The service is used for [StrokeStyle.PEN] at the widths it is known to take. Any other pen is
+ * drawn live in the window by the base, which is slower and exact. Black ink is the mark that
+ * bakes. A **grey** is not: the service only has dot patterns ([LiveInk]), so its ink is lifted
+ * to show the window's true grey — when the hand pauses, never stroke by stroke, which flickers.
  *
  * The lassoes' loop is the service's too: it has a dashed line of its own, which the vendor's
  * note app uses for the same two tools. It is nobody's ink, so it is lifted at every pen-up.
@@ -58,8 +58,8 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         /** The longest a lift waits for the service's stroke; measured, it takes 2–22 ms. */
         const val ANSWER_WAIT_MS = 60L
 
-        /** The service has one black. A channel above this is a grey, which the window draws. */
-        const val BLACK_MAX = 0x22
+        /** The hand has paused: long enough not to fall between two strokes of a word. */
+        const val GREY_PAUSE_MS = 700L
     }
 
     override val engineId: String get() = PenstarEngine.ENGINE_ID
@@ -83,6 +83,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         var width = 0
         var inking: Boolean? = null
         var loop: Boolean? = null
+        var ink: LiveInk? = null
 
         fun open() {
             val panel = PanelMap.toPanel(screen, screenHeight)
@@ -156,13 +157,9 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         old.tell { setInking(it, false); release(it, old.listener) }
     }
 
-    /** Whether the service's mark is the mark that will bake. */
-    private fun serviceCanDraw(): Boolean {
-        if (penStyle != StrokeStyle.PEN || penWidth.roundToInt() !in HvPen.WIDTHS) return false
-        val c = penColor
-        return Color.alpha(c) == 0xFF &&
-            maxOf(Color.red(c), Color.green(c), Color.blue(c)) <= BLACK_MAX
-    }
+    /** Whether the service has a mark for the pen in hand. */
+    private fun serviceCanDraw(): Boolean =
+        penStyle == StrokeStyle.PEN && penWidth.roundToInt() in HvPen.WIDTHS && LiveInk.of(penColor) != null
 
     /**
      * Tell the service about the pen, where that has changed.
@@ -180,6 +177,8 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         // Never on under a pen already down: it would join in part way. The lift asks again.
         if (inking && c.inking != true && isPenDown) return
         if (inking && c.loop != loop) { c.loop = loop; c.tell { setLoop(it, loop) } }
+        val ink = if (loop) LiveInk.BLACK else LiveInk.of(penColor)
+        if (inking && ink != null && c.ink != ink) { c.ink = ink; c.tell { setInk(it, ink) } }
         if (inking && !loop) {
             val w = penWidth.roundToInt()
             if (c.width != w) { c.width = w; c.tell { setWidth(it, w) } }
@@ -198,6 +197,10 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
 
     /** Set around the redraw that only adds the stroke just written. */
     private var adding = false
+
+    /** Some of the standing ink is a preview, not the mark that baked. */
+    private var greyStanding = false
+    private val greyRunnable = Runnable { liftSoon() }
 
     private val liftRunnable = Runnable {
         liftPosted = false
@@ -219,6 +222,8 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         liftWanted = false
         if (!standing) return
         standing = false
+        greyStanding = false
+        removeCallbacks(greyRunnable)
         HvPen.io { reset(); setOverlay(false) }
     }
 
@@ -282,6 +287,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     private fun endContact() {
         if (!contactLive) {
             if (contactStray) { contactStray = false; standing = true; liftSoon() }
+            else if (greyStanding) postDelayed(greyRunnable, GREY_PAUSE_MS)
             if (claimStale) claimArea() else sync()
             return
         }
@@ -289,6 +295,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         answer = null
         // Ink on the glass that belongs to no stroke: a loop, a cancelled contact, a gesture.
         if (liftWanted || !contactCommitted) liftSoon()
+        else if (greyStanding) postDelayed(greyRunnable, GREY_PAUSE_MS)
         if (claimStale) claimArea() else sync()
     }
 
@@ -325,6 +332,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 settle()
+                removeCallbacks(greyRunnable)
                 // A contact whose lift never came: its mark first, under its own state.
                 if (contactLive) { endLostContact(); endContact() }
                 answer = null
@@ -334,6 +342,8 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
                 contactStray = !contactLive && serviceAwake(event)
                 if (contactLive) {
                     standing = true
+                    // An ink that is not exactly black bakes paler than it was previewed.
+                    if (!contactLoop && penColor and 0xFFFFFF != 0) greyStanding = true
                     HvPen.io { setOverlay(true) }
                 }
             }

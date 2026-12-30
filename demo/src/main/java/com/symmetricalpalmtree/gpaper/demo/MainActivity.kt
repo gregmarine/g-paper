@@ -61,9 +61,9 @@ class MainActivity : Activity() {
     private val widths = floatArrayOf(2f, 3f, 6f, 10f, 16f)
     private var widthIndex = 1
 
-    private val colorNames = arrayOf("Black", "DkGrey", "Grey", "Red", "Blue")
+    private val colorNames = arrayOf("Black", "DkGrey", "Grey", "LtGrey", "Red", "Blue")
     private val colorValues = intArrayOf(
-        Color.BLACK, 0xFF444444.toInt(), 0xFF888888.toInt(), Color.RED, Color.BLUE
+        Color.BLACK, 0xFF505050.toInt(), 0xFF888888.toInt(), 0xFFC0C0C0.toInt(), Color.RED, Color.BLUE
     )
     private var colorIndex = 0
 
