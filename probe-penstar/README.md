@@ -149,6 +149,10 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
 - **C is the way (Greg, 2026-12-31), and for all three pens**: "the closest to what you see is what you get is best". Built into
   `gpaper-penstar` for every raster page (`RasterInk`, `InkPanel`), 0.1.71-penstar.2. Injected strokes in Sketch, a debug build: 0.9 to
   1.9 ms an event for the pencil and the gel pen, 2.8 to 3.8 for a 36 px marker, 2 to 4 ms behind the sample.
+- **Test 18, Greg's walk of it in Sketch, 2026-12-31**: all three pens keep up and look right; crossings acceptable. Two things
+  left as they are on his word, until he sketches for real: the marker's start shifts a little (likely the dab, then the flat end
+  turning until the start's zone closes, `MarkerTrim`), and a slight change at the lift, more with the marker (cause not looked
+  for; the dots kept should be the dots drawn).
 - **MINI's pen lands firm**: the first sample of a written stroke reads 0.27 to 0.57, and only light shading starts under 0.1.
 - The start of small curved letters was missing in both, and in Sketch: `GraphiteGrain`'s landing trim, not the device. It now
   scales with the lead's width.
