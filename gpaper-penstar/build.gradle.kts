@@ -11,8 +11,19 @@ android {
     namespace = "com.symmetricalpalmtree.gpaper.penstar"
     compileSdk = 35
 
+    // The panel driver (/dev/ebc) has no platform API: one small C file, as in gpaper-ratta.
+    ndkVersion = "28.2.13676358"
+
     defaultConfig {
         minSdk = 29
+        ndk { abiFilters += "arm64-v8a" }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     publishing {

@@ -3550,4 +3550,11 @@ changes, the lasso and its drag, a refresh, a popup, leaving and returning, menu
 smart lasso and scribble: 13 tests, all passed. Greys (tests 14 and 15): previewed live with the
 service's two dot patterns, the true grey shown when the hand pauses. They need the panel in mode 7;
 Greg sets that per app in the tablet's own settings, with the contrast left at its default (test 16),
-and the engine never does (2026-12-29). Not started: the textured pens, the buttons, Soil.
+and the engine never does (2026-12-29).
+
+**A raster page is painted by us** (Greg, 2026-12-31; 0.1.71-penstar.2, his walk under way): pencil, gel pen
+and marker as black dots into the panel's ink layer (`InkPanel`), over a window that shows the page as the
+same dots (`RasterInk`), so nothing changes at the lift. The module now carries a small C file, as
+`gpaper-ratta` does. `DitherFlatten` moved to core, unchanged, so both engines flatten by the one rule.
+Limit: the layer can darken the window and never lighten it, so a pale ink over a dark one shows at the
+lift. In core, and so on the Supernotes too: `GraphiteGrain`'s landing trim scales with the lead's width.

@@ -1,7 +1,5 @@
-package com.symmetricalpalmtree.gpaper.ratta
+package com.symmetricalpalmtree.gpaper.core.geometry
 
-import com.symmetricalpalmtree.gpaper.core.geometry.BlueNoise64
-import com.symmetricalpalmtree.gpaper.core.geometry.Dither
 
 /**
  * One page pixel, flattened the way the page is seen and then dithered — **the single
@@ -44,7 +42,7 @@ import com.symmetricalpalmtree.gpaper.core.geometry.Dither
  *
  * Pure Kotlin — no Android imports, JVM-tested.
  */
-internal object DitherFlatten {
+object DitherFlatten {
 
     /**
      * Rec. 601 luma in 8-bit fixed point: `(77·R + 151·G + 28·B) / 256`. The weights sum

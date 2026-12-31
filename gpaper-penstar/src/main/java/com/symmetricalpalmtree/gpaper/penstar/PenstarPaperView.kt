@@ -3,8 +3,10 @@ package com.symmetricalpalmtree.gpaper.penstar
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Rect
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.MotionEvent
@@ -15,11 +17,14 @@ import com.symmetricalpalmtree.gpaper.core.RasterLayer
 import com.symmetricalpalmtree.gpaper.core.RasterPatch
 import com.symmetricalpalmtree.gpaper.core.Tool
 import com.symmetricalpalmtree.gpaper.core.canvas.CanvasPaperView
+import com.symmetricalpalmtree.gpaper.core.canvas.PencilInk
+import com.symmetricalpalmtree.gpaper.core.geometry.GraphiteGrain
 import com.symmetricalpalmtree.gpaper.core.model.Bounds
 import com.symmetricalpalmtree.gpaper.core.model.OrientedBox
 import com.symmetricalpalmtree.gpaper.core.model.Stroke
 import com.symmetricalpalmtree.gpaper.core.model.StrokePoint
 import com.symmetricalpalmtree.gpaper.core.model.StrokeStyle
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 /**
@@ -44,6 +49,11 @@ import kotlin.math.roundToInt
  * bakes. A **grey** is not: the service only has dot patterns ([LiveInk]), so its ink is lifted
  * to show the window's true grey — when the hand pauses, never stroke by stroke, which flickers.
  *
+ * **A raster page is painted by us** (walked 2026-12-31), every pen of it, into the panel's ink
+ * layer that the service draws in: our own marks as black dots, over a window that shows the
+ * page as the same dots ([RasterInk], [InkPanel]). It is Ink under again, but exact, so there
+ * is no answer to wait for and no grey to swap in. The service's area stays claimed and off.
+ *
  * The lassoes' loop is the service's too: it has a dashed line of its own, which the vendor's
  * note app uses for the same two tools. It is nobody's ink, so it is lifted at every pen-up.
  *
@@ -65,7 +75,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     override val engineId: String get() = PenstarEngine.ENGINE_ID
 
     /** The window draws the live stroke only where the service is not. */
-    override val rendersLiveStrokes: Boolean get() = !contactLive
+    override val rendersLiveStrokes: Boolean get() = !contactLive && !painting
 
     /** Likewise a lasso's loop. */
     override val rendersLiveTrail: Boolean get() = !contactLive
@@ -111,7 +121,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     /** Claim the area as the view, the host's chrome and the screen now are. Idempotent. */
     private fun claimArea() {
         if (gone || width == 0 || height == 0 || !isAttachedToWindow) return
-        if (contactLive) { claimStale = true; return }
+        if (inkingNow) { claimStale = true; return }
         claimStale = false
         val screen = display ?: return
         // The mapping onto the panel is proven upright only; any other way the window draws.
@@ -154,12 +164,13 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         val old = claim ?: return
         claim = null
         dropStandingInk()
+        closePanel()
         old.tell { setInking(it, false); release(it, old.listener) }
     }
 
     /** Whether the service has a mark for the pen in hand. */
     private fun serviceCanDraw(): Boolean =
-        penStyle == StrokeStyle.PEN && penWidth.roundToInt() in HvPen.WIDTHS && LiveInk.of(penColor) != null
+        !paintsRaster && penStyle == StrokeStyle.PEN && penWidth.roundToInt() in HvPen.WIDTHS && LiveInk.of(penColor) != null
 
     /**
      * Tell the service about the pen, where that has changed.
@@ -171,6 +182,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
      */
     private fun sync() {
         val c = claim ?: return
+        if (paintsRaster) openPanel(c)
         val loop = tool == Tool.LASSO || tool == Tool.LASSO_ERASER
         val inking = c.plan.area != null &&
             if (loop) !hasActiveSelection else tool == Tool.PEN && serviceCanDraw()
@@ -204,13 +216,13 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
 
     private val liftRunnable = Runnable {
         liftPosted = false
-        if (contactLive) liftWanted = true else dropStandingInk()
+        if (inkingNow) liftWanted = true else dropStandingInk()
     }
 
     /** Lift the service's ink once the window has shown what is under it. */
     private fun liftSoon() {
         if (!standing) return
-        if (contactLive) { liftWanted = true; return }
+        if (inkingNow) { liftWanted = true; return }
         liftWanted = false
         if (liftPosted) return
         liftPosted = true
@@ -224,10 +236,15 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
         standing = false
         greyStanding = false
         removeCallbacks(greyRunnable)
-        HvPen.io { reset(); setOverlay(false) }
+        HvPen.io { panel?.wipe(); reset(); setOverlay(false) }
     }
 
     override fun redrawCommitted() {
+        // A page arrives in several calls, and its dots are worth making once.
+        if (paintsRaster && raster.stale && width > 0 && height > 0) {
+            if (!rebuildPosted) { rebuildPosted = true; post(rebuildRunnable) }
+            return
+        }
         super.redrawCommitted()
         if (!adding) liftSoon()
     }
@@ -246,7 +263,147 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     /** Host chrome is about to show over the page, and the service's ink would lie on it. */
     override fun releaseRender() = liftSoon()
 
+    // ── A raster page, painted by us ─────────────────────────────────────────
+
+    /** The panel would not open, so the window draws a raster page's live ink, and in grey. */
+    private var panelRefused = false
+    private val paintsRaster: Boolean get() = pageMode == PageMode.RASTER && !panelRefused
+
+    /** Touched on [HvPen.io] only. */
+    private var panel: InkPanel? = null
+
+    /** The main thread's side of it: which claim it was opened for, and whether it is open. */
+    private var panelFor: Claim? = null
+    private var panelOpen = false
+
+    private fun openPanel(c: Claim) {
+        if (panelFor === c) return
+        panelFor = c
+        val screenWidth = resources.displayMetrics.widthPixels
+        HvPen.io {
+            val opened = InkPanel.open(screenWidth, c.screenHeight)
+            panel = opened
+            post {
+                if (panelFor !== c) return@post
+                panelOpen = opened != null
+                if (!panelOpen) { panelRefused = true; sync(); redrawCommitted() }
+            }
+        }
+    }
+
+    private fun closePanel() {
+        if (panelFor == null) return
+        panelFor = null
+        panelOpen = false
+        HvPen.io { panel?.close(); panel = null }
+    }
+
+    private val raster = RasterInk(object : RasterInk.Page {
+        override val width get() = rasterPageWidth
+        override val height get() = rasterPageHeight
+        override fun image(layer: RasterLayer) = rasterFor(layer)
+        override fun imageToWrite(layer: RasterLayer) = rasterForWrite(layer)
+        override fun sheet() = sheetFor()
+        override fun drawPencil(canvas: Canvas, grain: GraphiteGrain.Grain, ink: PencilInk, width: Float) =
+            drawPencilGrain(canvas, grain, 0, ink, width)
+        override fun drawPen(canvas: Canvas, points: List<StrokePoint>, color: Int, width: Float) =
+            drawPenInk(canvas, points, color, width)
+        override fun drawMarker(canvas: Canvas, points: List<StrokePoint>, color: Int, width: Float) =
+            drawMarkerInk(canvas, points, color, width)
+    })
+
+    private var rebuildPosted = false
+    private val rebuildRunnable = Runnable {
+        rebuildPosted = false
+        if (paintsRaster && raster.stale) {
+            val t = System.nanoTime()
+            raster.rebuild()
+            Log.i(TAG, "page as dots in ${(System.nanoTime() - t) / 1_000_000} ms")
+        }
+        redrawCommitted()
+    }
+
+    override fun onRasterPixelsChanged(rect: Rect?) { if (paintsRaster) raster.changed(rect) }
+
+    override fun drawRasterLayers(canvas: Canvas, forDisplay: Boolean) {
+        if (forDisplay && paintsRaster) raster.draw(canvas) else super.drawRasterLayers(canvas, forDisplay)
+    }
+
+    /** We are painting this contact. */
+    private var painting = false
+
+    /** Blocks on their way to the panel; the last of a queue shows them all. */
+    private val blocks = AtomicInteger()
+
+    /** How this contact went, for the log: calls, time in them, how far behind the pen. */
+    private var paints = 0
+    private var paintNs = 0L
+    private var paintMaxNs = 0L
+    private var behindMs = 0L
+
+    private fun startsPainting(event: MotionEvent): Boolean =
+        panelOpen && paintsRaster && tool == Tool.PEN && claim?.inking == false &&
+            event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS &&
+            (event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY) == 0 &&
+            exclusionRects.none { it.contains(event.x.toInt(), event.y.toInt()) }
+
+    /** [r] of the page, as it is with the mark under the pen, into the ink layer. */
+    private fun paint(r: Rect) {
+        if (!r.intersect(0, 0, minOf(width, rasterPageWidth), minOf(height, rasterPageHeight))) return
+        val block = raster.flatten(r)
+        val w = r.width()
+        // The layer lies over the host's chrome as well as over the page.
+        for (e in exclusionRects) {
+            val o = Rect(e)
+            if (!o.intersect(r)) continue
+            for (y in o.top until o.bottom) {
+                val at = (y - r.top) * w - r.left
+                block.fill(InkPanel.NOTHING, at + o.left, at + o.right)
+            }
+        }
+        val at = r.toBox().offset(location[0], location[1])
+        blocks.incrementAndGet()
+        HvPen.io {
+            panel?.put(at, block)
+            if (blocks.decrementAndGet() == 0) panel?.show()
+        }
+    }
+
+    override fun onLiveStrokeExtended(points: List<StrokePoint>) {
+        if (!painting) return
+        val t = System.nanoTime()
+        val r = raster.extend(points, if (points.isEmpty()) 0 else pendingStrokeSeed())
+        if (!r.isEmpty) paint(r)
+        val ns = System.nanoTime() - t
+        paints++; paintNs += ns; paintMaxNs = maxOf(paintMaxNs, ns)
+        points.lastOrNull()?.let { behindMs += SystemClock.uptimeMillis() - it.timeMillis }
+    }
+
+    override fun bakeCapturedStroke(stroke: Stroke, dirty: List<Rect>): Boolean =
+        painting && raster.bake(stroke, dirty) { paint(it) }
+
+    private fun startPainting(event: MotionEvent) {
+        painting = true
+        standing = true
+        paints = 0; paintNs = 0; paintMaxNs = 0; behindMs = 0
+        getLocationOnScreen(location)
+        raster.begin(RasterLayer.of(penStyle), penWidth, penColor, pencilInk(penColor))
+        // Every sample as it comes, not once a frame.
+        requestUnbufferedDispatch(event)
+        HvPen.io { setOverlay(true) }
+    }
+
+    private fun endPainting() {
+        painting = false
+        raster.drop()
+        val n = maxOf(1, paints)
+        Log.i(TAG, "painted $paints times, ${paintNs / n / 1000} µs each, ${paintMaxNs / 1000} at most, ${behindMs / n} ms behind the pen")
+    }
+
     // ── The contact ──────────────────────────────────────────────────────────
+
+    /** Ink is going onto the glass over the window, whoever puts it there. */
+    private val inkingNow: Boolean get() = contactLive || painting
 
     /** The service is painting this contact. Stays true while its lift is [held]. */
     private var contactLive = false
@@ -285,6 +442,12 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     }
 
     private fun endContact() {
+        if (painting) {
+            endPainting()
+            if (liftWanted || !contactCommitted) liftSoon()
+            if (claimStale) claimArea() else sync()
+            return
+        }
         if (!contactLive) {
             if (contactStray) { contactStray = false; standing = true; liftSoon() }
             else if (greyStanding) postDelayed(greyRunnable, GREY_PAUSE_MS)
@@ -334,12 +497,13 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
                 settle()
                 removeCallbacks(greyRunnable)
                 // A contact whose lift never came: its mark first, under its own state.
-                if (contactLive) { endLostContact(); endContact() }
+                if (inkingNow) { endLostContact(); endContact() }
                 answer = null
                 contactCommitted = false
                 contactLive = startsLive(event)
                 contactLoop = contactLive && tool != Tool.PEN
                 contactStray = !contactLive && serviceAwake(event)
+                if (!contactLive && startsPainting(event)) startPainting(event)
                 if (contactLive) {
                     standing = true
                     // An ink that is not exactly black bakes paler than it was previewed.
@@ -378,7 +542,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
 
     override var pageMode: PageMode
         get() = super.pageMode
-        set(value) { settle(); super.pageMode = value }
+        set(value) { settle(); super.pageMode = value; sync() }
 
     override fun setExclusionRects(rects: List<Rect>) {
         if (rects == exclusionRects) return
@@ -430,7 +594,7 @@ internal class PenstarPaperView(context: Context) : CanvasPaperView(context) {
     /** End any contact and let the service go. The page in the window has everything. */
     private fun letGo() {
         settle()
-        if (contactLive) { endLostContact(); endContact() }
+        if (inkingNow) { endLostContact(); endContact() }
         releaseArea()
     }
 
