@@ -149,10 +149,8 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
 - **C is the way (Greg, 2026-12-31), and for all three pens**: "the closest to what you see is what you get is best". Built into
   `gpaper-penstar` for every raster page (`RasterInk`, `InkPanel`), 0.1.71-penstar.2. Injected strokes in Sketch, a debug build: 0.9 to
   1.9 ms an event for the pencil and the gel pen, 2.8 to 3.8 for a 36 px marker, 2 to 4 ms behind the sample.
-- **Test 18, Greg's walk of it in Sketch, 2026-12-31**: all three pens keep up and look right; crossings acceptable. Two things
-  left as they are on his word, until he sketches for real: the marker's start shifts a little (likely the dab, then the flat end
-  turning until the start's zone closes, `MarkerTrim`), and a slight change at the lift, more with the marker (cause not looked
-  for; the dots kept should be the dots drawn).
+- **Test 18, Greg's walk of it in Sketch, 2026-12-31**: all three pens keep up and look right; crossings acceptable. Two
+  findings, both fixed the same day in 0.1.72: the marker's start shifted a little, and it changed slightly at the lift (below).
 - **Test 19, eraser and undo in Sketch, 2026-12-31**: passed. Pencil comes up as he rubs, with a slight but noticeable lag: the ink
   layer cannot lighten, so a rub is shown by the window's own frames. No flashing, nothing left behind by Undo or Redo.
 - **Test 20, the stylus smudge in Sketch, 2026-12-31**: passed. "The blending looks really good"; less lag than the eraser, no flash.
@@ -178,4 +176,6 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
 
 Our own drawing matched to the textured pens (1, 6, 20, 22), with Ink under · pens 20 and 22 wider
 than 6 · whether the mode holds after leaving the app and coming back · a full page of Soil's own size and speed.
-
+- **Tests 25 to 30, the marker's start and its lift, 2026-12-31** (the demo; 25 and 26 on the Nomad, the rest on MINI): an upright square
+  kept at the start did not shift but showed its corners on a diagonal; round ends passed on both. On `MarkerScreen` a single
+  coat "still works perfectly" and does not change at the lift; an overlap refreshes "only slightly", acceptable. The same in every refresh mode.

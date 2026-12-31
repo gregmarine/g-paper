@@ -3558,3 +3558,15 @@ same dots (`RasterInk`), so nothing is meant to change at the lift. The module n
 `gpaper-ratta` does. `DitherFlatten` moved to core, unchanged, so both engines flatten by the one rule.
 Limit: the layer can darken the window and never lighten it, so a pale ink over a dark one shows at the
 lift. In core, and so on the Supernotes too: `GraphiteGrain`'s landing trim scales with the lead's width.
+
+### The marker's ends and its screen — 0.1.72
+
+Greg, 2026-12-31: a marker's first mark must not shift once the direction is known. The shift was the flat end turning
+while the start's zone was open. Tried first with the nib's square kept upright (its corners showed on a diagonal), then
+**round at both ends**, which he took, on the Nomad and on MINI. It reverses the flat ends of 0.1.69; `MarkerTrim` is gone, and
+the live lay of both engines rewrites the new segment only. In core, so on every device.
+
+On Penstar only, the marker is dithered by `MarkerScreen` rather than blue noise: MINI's panel drives afresh every white
+pixel with black on three or four sides, which was the change at the lift. Every other tool, and the marker on the
+Supernotes, dithers as before. The demo's raster page has a Marker button, and `--ez markers true` draws a set of them.
+Walk: tests 25 to 30, `probe-penstar/README.md`.

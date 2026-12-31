@@ -173,13 +173,10 @@ where they cross, as two passes of a real marker are. The rubber and the smudge 
 it: a marker comes off by undo alone (`readPageRaster(MARKER, …)` / `swapPageRaster`). On
 Supernote's direct path the marker previews live as a translucent dither, its live layer
 built by drawing the whole path so far and rewriting the part that can have changed, so the
-layer after any number of events is one `drawPath` of the polyline; a one-sample marker (a dab)
-appears at pen-up. **The ends stay flat (0.1.69):** the samples within half the width of either
-end are dropped before the path is drawn (`MarkerTrim`), so a hand's wobble at the lift never
-shows as a notch or a fan — the end is one straight segment to the point the pen lifted at.
-**The nib stays where it landed (0.1.72):** a marker begins as an upright square its own width on
-the first sample, and the stroke grows out of it; the square never moves or turns, and a mark
-that never leaves it is the square alone (`MarkerTrim.nib`).
+layer after any number of events is one `drawPath` of the polyline; a one-sample marker
+appears at pen-up. **Both ends are round (0.1.72):** a round
+start is the same whichever way the stroke leaves it, so what lands under the nib never shifts, and
+a tap is a round dot. The flat, trimmed ends of 0.1.69 and 0.1.70 are gone.
 `renderToBitmap()` includes it.
 
 **The un-layered calls mean graphite, and that is a promise, not a default.** Every raster

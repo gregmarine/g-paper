@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import com.symmetricalpalmtree.gpaper.core.geometry.Geometry
 import com.symmetricalpalmtree.gpaper.core.geometry.GraphiteGrain
-import com.symmetricalpalmtree.gpaper.core.geometry.MarkerTrim
 import com.symmetricalpalmtree.gpaper.core.model.StrokePoint
 import com.symmetricalpalmtree.gpaper.core.model.StrokeStyle
 

@@ -10,7 +10,6 @@ import com.symmetricalpalmtree.gpaper.core.RasterLayer
 import com.symmetricalpalmtree.gpaper.core.canvas.PencilInk
 import com.symmetricalpalmtree.gpaper.core.geometry.DitherFlatten
 import com.symmetricalpalmtree.gpaper.core.geometry.GraphiteGrain
-import com.symmetricalpalmtree.gpaper.core.geometry.MarkerTrim
 import com.symmetricalpalmtree.gpaper.core.model.Stroke
 import com.symmetricalpalmtree.gpaper.core.model.StrokePoint
 import kotlin.math.ceil
@@ -164,7 +163,6 @@ internal class RasterInk(private val page: Page) {
 
     /** What is laid is a first guess, the sweep being too young to decide; it is taken back whole. */
     private var guess = false
-    private var markerStable = 0
 
     /** A contact begins. [pencil] is the ink a pencil lays, and is unused by the other two. */
     fun begin(layer: RasterLayer, width: Float, color: Int, pencil: PencilInk) {
@@ -188,7 +186,6 @@ internal class RasterInk(private val page: Page) {
         sweep = null
         seen = 0
         guess = false
-        markerStable = 0
         return was
     }
 
@@ -227,7 +224,7 @@ internal class RasterInk(private val page: Page) {
     fun bake(stroke: Stroke, dirty: List<Rect>, show: (Rect) -> Unit): Boolean {
         val layer = layer ?: return false
         if (layer != RasterLayer.of(stroke.style)) return false
-        // A dab of the marker is not the beginning of any path, and was never laid.
+        // One sample of the marker is no path yet, and was never laid.
         if (layer == RasterLayer.MARKER && stroke.points.size < 2) return false
         val target = page.imageToWrite(layer) ?: return false
         val changed = Rect()
@@ -272,11 +269,8 @@ internal class RasterInk(private val page: Page) {
     /** All of it, over the part that can have changed: two translucent pieces would show their join. */
     private fun layMarker(points: List<StrokePoint>): Rect {
         if (points.size < 2) return Rect()
-        val open = MarkerTrim.startUnsettled(points, width / 2)
-        val stable = MarkerTrim.stableIndex(points, width / 2)
-        val from = if (open) 0 else minOf((seen - 1).coerceAtLeast(0), markerStable, stable)
-        markerStable = if (open) 0 else stable
-        return lay(bounds(points.subList(from.coerceIn(0, points.size - 1), points.size)), replace = true) {
+        val new = points.subList((seen - 1).coerceIn(0, points.size - 1), points.size)
+        return lay(bounds(new), replace = true) {
             page.drawMarker(it, points, color, width)
         }
     }
