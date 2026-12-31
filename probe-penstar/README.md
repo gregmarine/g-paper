@@ -157,6 +157,7 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
   layer cannot lighten, so a rub is shown by the window's own frames. No flashing, nothing left behind by Undo or Redo.
 - **Test 20, the stylus smudge in Sketch, 2026-12-31**: passed. "The blending looks really good"; less lag than the eraser, no flash.
 - **Test 21, guides and a page template in Sketch, 2026-12-31**: passed on every point.
+- **Test 22, page turns, sleep and wake, leaving and returning, 2026-12-31**: passed; the pen is live from the first stroke each time.
 - **MINI's pen lands firm**: the first sample of a written stroke reads 0.27 to 0.57, and only light shading starts under 0.1.
 - The start of small curved letters was missing in both, and in Sketch: `GraphiteGrain`'s landing trim, not the device. It now
   scales with the lead's width.
