@@ -18,6 +18,7 @@ import com.symmetricalpalmtree.gpaper.core.Tool
 import com.symmetricalpalmtree.gpaper.core.canvas.CanvasPaperView
 import com.symmetricalpalmtree.gpaper.core.canvas.LassoTrailChrome
 import com.symmetricalpalmtree.gpaper.core.canvas.PencilInk
+import com.symmetricalpalmtree.gpaper.core.geometry.DitherFlatten
 import com.symmetricalpalmtree.gpaper.core.geometry.GraphiteGrain
 import com.symmetricalpalmtree.gpaper.core.geometry.MarkerTrim
 import com.symmetricalpalmtree.gpaper.core.model.Stroke

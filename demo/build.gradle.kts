@@ -47,4 +47,5 @@ dependencies {
     implementation(project(":gpaper-core"))
     implementation(project(":gpaper-onyx"))
     implementation(project(":gpaper-ratta"))
+    implementation(project(":gpaper-penstar"))
 }

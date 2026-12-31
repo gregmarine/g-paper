@@ -1,6 +1,5 @@
-package com.symmetricalpalmtree.gpaper.ratta
+package com.symmetricalpalmtree.gpaper.core.geometry
 
-import com.symmetricalpalmtree.gpaper.core.geometry.Dither
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

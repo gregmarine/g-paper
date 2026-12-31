@@ -364,8 +364,21 @@ object GraphiteGrain {
      * starts after it: whatever the hand did while landing is discarded, and everything from the
      * moment the stroke committed is kept exactly. A clean touch-down never travels backwards, so it
      * trims nothing at all.
+     *
+     * This is the most of it, for a broad lead. A fine one looks only [LANDING_TRIM_WIDTHS] of its
+     * own widths in: see there.
      */
     private const val LANDING_TRIM_PX = 25f
+
+    /**
+     * The landing window of a lead too fine to need all of [LANDING_TRIM_PX], in lead-widths.
+     *
+     * The knot the trim removes is a broad mark folding over itself, so its size is the lead's. A
+     * letter is not: the bowl of an `s` or an `e` turns through more than sixty degrees inside its
+     * first 25 px, and all of it was taken for a landing and dropped. A page written with the 1 px
+     * lead lost the start of nearly every curved letter (Greg, eNote Mini, 2026-12-31).
+     */
+    private const val LANDING_TRIM_WIDTHS = 4f
 
     /**
      * How far ahead of a stroke's start anything here is allowed to look, in px of arc —
@@ -1103,13 +1116,13 @@ object GraphiteGrain {
 
     /**
      * Where the stroke actually begins: past the pen's arrival. See [LANDING_TRIM_PX].
-     * [dirX]/[dirY] is the direction the stroke turned out to go.
+     * [dirX]/[dirY] is the direction the stroke turned out to go, [window] how far in to look.
      */
-    private fun landingEnd(points: List<StrokePoint>, dirX: Float, dirY: Float): Int {
+    private fun landingEnd(points: List<StrokePoint>, dirX: Float, dirY: Float, window: Float): Int {
         var reach = 0f
         var last = 0
         var i = 1
-        while (i < points.size && reach < LANDING_TRIM_PX) {
+        while (i < points.size && reach < window) {
             val a = points[i - 1]
             val b = points[i]
             val sx = b.x - a.x
@@ -1409,7 +1422,12 @@ object GraphiteGrain {
             // the seeds are themselves measured across the wobble they exist to be immune to.
             val dir = FloatArray(2)
             chordDirection(points, 0, SEED_WINDOW_PX, dir)
-            val from = landingEnd(points, dir[0], dir[1])
+            // As broad as the lead is laid over; a flank is always broad.
+            val window = if (state.lead == Lead.FLANK) LANDING_TRIM_PX else min(
+                LANDING_TRIM_PX,
+                LANDING_TRIM_WIDTHS * 2f * state.base * widthFactor(seedLean(points, 0, LANDING_TRIM_PX)),
+            )
+            val from = landingEnd(points, dir[0], dir[1], window)
             if (prefix && !prefixDecidable(points, from)) return false
             state.from = from
             state.next = from + 1

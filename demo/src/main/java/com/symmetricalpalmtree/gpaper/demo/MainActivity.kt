@@ -61,9 +61,9 @@ class MainActivity : Activity() {
     private val widths = floatArrayOf(2f, 3f, 6f, 10f, 16f)
     private var widthIndex = 1
 
-    private val colorNames = arrayOf("Black", "DkGrey", "Grey", "Red", "Blue")
+    private val colorNames = arrayOf("Black", "DkGrey", "Grey", "LtGrey", "Red", "Blue")
     private val colorValues = intArrayOf(
-        Color.BLACK, 0xFF444444.toInt(), 0xFF888888.toInt(), Color.RED, Color.BLUE
+        Color.BLACK, 0xFF505050.toInt(), 0xFF888888.toInt(), 0xFFC0C0C0.toInt(), Color.RED, Color.BLUE
     )
     private var colorIndex = 0
 
@@ -443,6 +443,8 @@ class MainActivity : Activity() {
             setPadding(dp(8), dp(4), dp(8), dp(4))
             // The counters and the last event, with a line spare for a long one to wrap.
             maxLines = 3
+            // Fixed: a line that wraps, or a taller fallback glyph, must not move the page.
+            height = dp(60)
         }
 
         // Paper + the capability-notes overlay share the flexible area; the overlay
@@ -454,6 +456,7 @@ class MainActivity : Activity() {
             addView(buildNotesOverlay(), FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT
             ))
+            for (piece in floatingChrome) addView(piece)
         }
 
         val root = LinearLayout(this).apply {
@@ -496,6 +499,7 @@ class MainActivity : Activity() {
      * resting over the chrome mid-word can't drop the live stroke.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (closesMenus(ev)) return true
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
             val toolType = ev.getToolType(0)
             val isFinger = toolType != MotionEvent.TOOL_TYPE_STYLUS &&
@@ -516,6 +520,56 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         paper.release()
         super.onDestroy()
+    }
+
+    // ── Floating chrome: what an engine does round a host's menus ────────────
+
+    /** A tall menu on the left edge and a small one over the page; GONE until toggled. */
+    private val floatingChrome: List<TextView> by lazy {
+        fun piece(label: String, w: Int, h: Int, x: Int, y: Int) = TextView(this).apply {
+            var taps = 0
+            text = label
+            gravity = Gravity.CENTER
+            setTextColor(Color.BLACK)
+            background = GradientDrawable().apply { setColor(Color.WHITE); setStroke(dp(2), Color.BLACK) }
+            visibility = View.GONE
+            setOnClickListener { taps++; text = "$label $taps" }
+            layoutParams = FrameLayout.LayoutParams(dp(w), dp(h)).apply { leftMargin = dp(x); topMargin = dp(y) }
+        }
+        listOf(piece("Menu A", 90, 260, 0, 180), piece("Menu B", 150, 90, 380, 460))
+    }
+
+    private fun toggleFloatingChrome() {
+        val show = floatingChrome.first().visibility != View.VISIBLE
+        for (piece in floatingChrome) piece.visibility = if (show) View.VISIBLE else View.GONE
+        // A menu is open: the page takes no ink, only the tap that closes it.
+        val page = paper.asView()
+        paper.setExclusionRects(if (show) listOf(Rect(0, 0, page.width, page.height)) else emptyList())
+    }
+
+    /** The contact that will close the menus when it lifts. The page never sees it. */
+    private var closingMenus = false
+
+    /**
+     * Closed at the **lift**, not the landing: a pen service that is let back in under a pen
+     * already down inks the rest of that contact.
+     */
+    private fun closesMenus(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            closingMenus = floatingChrome.first().visibility == View.VISIBLE &&
+                hits(paper.asView(), ev) && floatingChrome.none { hits(it, ev) }
+        }
+        if (!closingMenus) return false
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            closingMenus = false
+            toggleFloatingChrome()
+        }
+        return true
+    }
+
+    private fun hits(view: View, ev: MotionEvent): Boolean {
+        val r = Rect()
+        return view.getGlobalVisibleRect(r) && r.contains(ev.x.toInt(), ev.y.toInt())
     }
 
     // ── Capability notes (Phase 6) ───────────────────────────────────────────
@@ -617,6 +671,15 @@ class MainActivity : Activity() {
                 |  shows the page dithered, and the pen, the point eraser and
                 |  the lasso trail paint /dev/ebc too ("direct: ink+eraser+
                 |  trail (stroke page)"). Exports keep true greys either way.
+            """.trimMargin()
+            "penstar" -> """
+                |PENSTAR ENGINE
+                |  Live ink: the firmware's pen service, for the black PEN
+                |  at 3 to 80 px. Its ink stays on the glass at pen-up with
+                |  the same stroke beneath it. Every other pen is drawn
+                |  live in the window by the shared base.
+                |  Lasso: the service's own dashed loop.
+                |  Side button and eraser end erase, with any tool.
             """.trimMargin()
             else -> """
                 |GENERIC ENGINE
@@ -1002,6 +1065,7 @@ class MainActivity : Activity() {
         penButton = toolbarButton("Pen") { selectTool(Tool.PEN) }
         eraserButton = toolbarButton("Eraser") { selectTool(Tool.ERASER) }
         lassoButton = toolbarButton("Lasso") { selectTool(Tool.LASSO) }
+        val menusButton = toolbarButton("Menus") { toggleFloatingChrome() }
 
         val styleButton = toolbarButton("Style: PEN") { }
         styleButton.setOnClickListener {
@@ -1149,7 +1213,7 @@ class MainActivity : Activity() {
             dumpButton, sheetButton,
         )
 
-        for (b in listOf(penButton, eraserButton, lassoButton, styleButton, widthButton, colorButton, smartLassoButton, scribbleButton, clearButton, transformButton, lockButton, directButton, rasterButton, rasterPenButton, shadeButton, leadButton, undoButton, redoButton, swapPageButton, dumpButton, sheetButton, notesButton)) {
+        for (b in listOf(penButton, eraserButton, lassoButton, menusButton, styleButton, widthButton, colorButton, smartLassoButton, scribbleButton, clearButton, transformButton, lockButton, directButton, rasterButton, rasterPenButton, shadeButton, leadButton, undoButton, redoButton, swapPageButton, dumpButton, sheetButton, notesButton)) {
             bar.addView(b, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = dp(6) })

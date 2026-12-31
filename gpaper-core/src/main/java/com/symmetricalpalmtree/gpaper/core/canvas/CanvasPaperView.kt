@@ -1831,7 +1831,7 @@ open class CanvasPaperView(context: Context) : View(context), PaperView {
         }
         val stroke = Stroke(
             id = takePendingStrokeId(),
-            points = points,
+            points = committedPoints(points),
             color = penColor,
             width = penWidth,
             style = penStyle,
@@ -1871,6 +1871,14 @@ open class CanvasPaperView(context: Context) : View(context), PaperView {
         paperListener?.onStrokeCommitted(stroke)
         return true
     }
+
+    /**
+     * The points a captured mark is kept with — [captured] itself, unless a device engine
+     * knows better. For an engine whose firmware draws the live ink by its own smoothing and
+     * says afterwards what it drew (Penstar): the stroke kept is then the stroke the person
+     * saw. Asked once per mark, after the pen gestures have had their look at the capture.
+     */
+    protected open fun committedPoints(captured: List<StrokePoint>): List<StrokePoint> = captured
 
     /** The id the in-progress stroke will carry, minting one if nothing has asked yet. */
     private fun pendingStrokeId(): String =

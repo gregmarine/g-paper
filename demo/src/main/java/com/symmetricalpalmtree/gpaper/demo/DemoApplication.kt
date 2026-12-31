@@ -2,6 +2,7 @@ package com.symmetricalpalmtree.gpaper.demo
 
 import android.app.Application
 import com.symmetricalpalmtree.gpaper.onyx.OnyxEngine
+import com.symmetricalpalmtree.gpaper.penstar.PenstarEngine
 import com.symmetricalpalmtree.gpaper.ratta.RattaEngine
 
 /**
@@ -14,5 +15,6 @@ class DemoApplication : Application() {
         super.onCreate()
         OnyxEngine.register(this)
         RattaEngine.register()
+        PenstarEngine.register()
     }
 }

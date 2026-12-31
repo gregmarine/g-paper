@@ -22,4 +22,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "g-paper"
-include(":gpaper-core", ":gpaper-onyx", ":gpaper-ratta", ":demo", ":probe-ebc", ":probe-tilt", ":probe-slide", ":launcher-demo", ":probe-seam-hub", ":probe-seam-app")
+include(":gpaper-core", ":gpaper-onyx", ":gpaper-ratta", ":gpaper-penstar", ":demo", ":probe-ebc", ":probe-tilt", ":probe-slide", ":launcher-demo", ":probe-seam-hub", ":probe-seam-app", ":probe-penstar")

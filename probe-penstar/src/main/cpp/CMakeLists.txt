@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(penstarprobe C)
+add_library(penstarprobe SHARED penstar_probe.c)
+find_library(log-lib log)
+target_link_libraries(penstarprobe ${log-lib})

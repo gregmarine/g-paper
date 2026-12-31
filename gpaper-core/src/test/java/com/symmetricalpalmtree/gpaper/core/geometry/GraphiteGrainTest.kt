@@ -354,6 +354,23 @@ class GraphiteGrainTest {
     }
 
     @Test
+    fun `a small curved letter keeps its start on a fine lead`() {
+        // The bowl of an `s` about 35 px tall: it sets off leftwards and ends up going down and
+        // right, so its first half is well over sixty degrees off the chord.
+        val pts = (0..60).map { i ->
+            val a = Math.toRadians(-20.0 - 250.0 * i / 60).toFloat()
+            StrokePoint(100f + 14f * kotlin.math.cos(a), 100f + 14f * kotlin.math.sin(a), pressure = 0.5f)
+        }
+        for (width in listOf(1f, 2f)) {
+            val g = GraphiteGrain.of(pts, width, 7)
+            val nearest = (0 until g.count).minOf {
+                kotlin.math.hypot(g.xy[it * 2] - pts[0].x, g.xy[it * 2 + 1] - pts[0].y)
+            }
+            assertTrue("a $width px lead starts $nearest px from where the pen landed", nearest < 4f * width + 2f)
+        }
+    }
+
+    @Test
     fun `a clean touch-down is not trimmed`() {
         // The trim looks for the pen travelling *against* where the stroke turned out to go. A
         // stroke that sets off cleanly never does, so it must keep every millimetre it was drawn

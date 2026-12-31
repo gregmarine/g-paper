@@ -3533,3 +3533,28 @@ that keeps the decisions recorded above.
   on `bakeAfterCommit(stroke)`.
 
 888 tests (444 a variant; 7 new, `MarkerTrimTest`). Gate: Greg's Nomad walk through Soil.
+
+### Penstar engine — 0.1.71 (merged 2026-12-31)
+
+`gpaper-penstar`, for the eNote Mini, from the probe's walk (`probe-penstar/README.md`). First
+step, granted by Greg 2026-12-29: the even black pen by the pen service (pen 15), the eraser end
+and the side button through the base, the "Ink under" hand-over, tried in the demo. One new core
+seam, `committedPoints` (identity elsewhere). Edge bars shrink the claimed area; the
+service's one hole goes round all floating chrome (MINI reports no hover, so nothing can be decided
+as the pen nears). The lassoes' loop is the service's dashed line, off while a selection is up. With a menu open the host blocks the
+whole page (Greg, 2026-12-29: nothing is written then, a tap only closes it, at its lift); the area is
+kept meanwhile.
+
+12 new JVM tests. Greg's walk, 2026-12-29: writing, eraser end, side button, widths 3 to 16, tool
+changes, the lasso and its drag, a refresh, a popup, leaving and returning, menus, sleep,
+smart lasso and scribble: 13 tests, all passed. Greys (tests 14 and 15): previewed live with the
+service's two dot patterns, the true grey shown when the hand pauses. They need the panel in mode 7;
+Greg sets that per app in the tablet's own settings, with the contrast left at its default (test 16),
+and the engine never does (2026-12-29).
+
+**A raster page is painted by us** (Greg, 2026-12-31; 0.1.71, walked in Sketch, tests 14 to 23): pencil, gel pen
+and marker as black dots into the panel's ink layer (`InkPanel`), over a window that shows the page as the
+same dots (`RasterInk`), so nothing is meant to change at the lift. The module now carries a small C file, as
+`gpaper-ratta` does. `DitherFlatten` moved to core, unchanged, so both engines flatten by the one rule.
+Limit: the layer can darken the window and never lighten it, so a pale ink over a dark one shows at the
+lift. In core, and so on the Supernotes too: `GraphiteGrain`'s landing trim scales with the lead's width.
