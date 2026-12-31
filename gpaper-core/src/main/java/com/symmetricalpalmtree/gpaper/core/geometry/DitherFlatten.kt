@@ -331,9 +331,8 @@ object DitherFlatten {
      * for the settled tone. [marker] (Phase 51) is the marker image over the same band,
      * read only when [hasMarker]; it goes over everything and counts as a mark.
      *
-     * With [blockMarker] whatever the marker covers dithers in 2 × 2 blocks of the page, for a
-     * panel that treats a white pixel shut in by black ones as something to clean up (Penstar,
-     * 0.1.72): a white block has none.
+     * With [screenMarker] whatever the marker covers goes through [MarkerScreen] instead of the
+     * blue noise, for a panel that refreshes white pixels shut in by black ones (Penstar, 0.1.72).
      *
      * There is **no live layer** here, deliberately: this is the display half, where a
      * mark is already in the graphite image. The live half stays on [black] — it works a
@@ -358,7 +357,7 @@ object DitherFlatten {
         hasSheet: Boolean = false,
         marker: IntArray = EMPTY,
         hasMarker: Boolean = false,
-        blockMarker: Boolean = false,
+        screenMarker: Boolean = false,
     ) {
         if (w <= 0 || h <= 0) return
         val n = w * h
@@ -379,16 +378,11 @@ object DitherFlatten {
         val limit = LIMIT
         val thresholds = ByteArray(BlueNoise64.SIZE)
         val cut = IntArray(BlueNoise64.SIZE)
-        val blocks = blockMarker && m
-        val blockCut = if (blocks) IntArray(BlueNoise64.SIZE) else cut
+        val screened = screenMarker && m
         for (y in 0 until h) {
             BlueNoise64.row(y0 + y, thresholds)
             for (j in 0 until BlueNoise64.SIZE) {
                 cut[j] = 255 * (2 * (thresholds[j].toInt() and 0xFF) + 1)
-            }
-            if (blocks) {
-                BlueNoise64.row((y0 + y) shr 1, thresholds)
-                for (j in 0 until BlueNoise64.SIZE) blockCut[j] = 255 * (2 * (thresholds[j].toInt() and 0xFF) + 1)
             }
             val src = y * w
             val dst = outOffset + y * outStride
@@ -467,10 +461,9 @@ object DitherFlatten {
                 // the marker is ([coverage]'s gate). Without a sheet a pixel no image covers
                 // is grey 255, which dithers blank and tones to 0 alike, so this is the old
                 // answer.
-                val at = if (blocks && mp ushr 24 != 0) blockCut[((x0 + x) shr 1) and (BlueNoise64.SIZE - 1)] else cut[phase]
                 out[dst + x] =
                     if (settled && (gp or kp or mp) ushr 24 != 0) (255 - grey).toByte()
-                    else if (limit[grey] < at) inked else blank
+                    else if (if (screened && mp ushr 24 != 0) MarkerScreen.black(grey, x0 + x, y0 + y) else limit[grey] < cut[phase]) inked else blank
                 x++
                 phase = (phase + 1) and (BlueNoise64.SIZE - 1)
             }

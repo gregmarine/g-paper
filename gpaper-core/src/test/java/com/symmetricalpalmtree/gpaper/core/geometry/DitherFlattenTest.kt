@@ -809,36 +809,47 @@ class DitherFlattenTest {
         for (x in 0 until w) assertEquals((255 - 141).toByte(), out[x])
     }
 
-    // ── The marker in blocks (0.1.72) ──
+    // ── The marker's own screen (0.1.72) ──
 
-    private fun markerBand(x0: Int, y0: Int, w: Int, h: Int, argb: Int, blocks: Boolean): ByteArray {
+    private fun markerBand(x0: Int, y0: Int, w: Int, h: Int, argb: Int, screened: Boolean): ByteArray {
         val out = ByteArray(w * h)
         DitherFlatten.band(
             IntArray(0), false, IntArray(0), false, x0, y0, w, h, out, 0, w, 1, 0, settled = false,
-            marker = IntArray(w * h) { argb }, hasMarker = true, blockMarker = blocks,
+            marker = IntArray(w * h) { argb }, hasMarker = true, screenMarker = screened,
         )
         return out
     }
 
     @Test
-    fun `a flat marker in blocks shuts no white pixel in, and is as dark as it was`() {
-        for (alpha in listOf(115, 180)) {
-            val w = 128
-            val out = markerBand(0, 0, w, w, alpha shl 24, blocks = true)
+    fun `a flat marker on its screen shuts no white pixel in, at any tone, and is as dark as asked`() {
+        val w = 194
+        for (alpha in 1..255) {
+            val out = markerBand(0, 0, w, w, alpha shl 24, screened = true)
             var shutIn = 0
             for (y in 1 until w - 1) for (x in 1 until w - 1) {
                 if (out[y * w + x].toInt() != 0) continue
                 if (out[y * w + x - 1] + out[y * w + x + 1] + out[(y - 1) * w + x] + out[(y + 1) * w + x] >= 3) shutIn++
             }
-            assertEquals(0, shutIn)
-            assertEquals(markerBand(0, 0, w, w, alpha shl 24, blocks = false).sum() / (w * w).toDouble(), out.sum() / (w * w).toDouble(), 0.01)
+            assertEquals("alpha $alpha", 0, shutIn)
+            assertEquals("alpha $alpha", alpha / 255.0, out.sum() / (w * w).toDouble(), 0.04)
         }
     }
 
     @Test
-    fun `a block is the page's, wherever the band begins`() {
-        val whole = markerBand(0, 0, 64, 64, 115 shl 24, blocks = true)
-        val part = markerBand(7, 5, 20, 20, 115 shl 24, blocks = true)
-        for (y in 0 until 20) for (x in 0 until 20) assertEquals(whole[(y + 5) * 64 + x + 7], part[y * 20 + x])
+    fun `one coat of black and two are as dark as the blue noise makes them`() {
+        for (alpha in listOf(115, 178)) {
+            val on = markerBand(0, 0, 192, 192, alpha shl 24, screened = true).sum() / 36864.0
+            val off = markerBand(0, 0, 192, 192, alpha shl 24, screened = false).sum() / 36864.0
+            assertEquals(off, on, 0.012)
+        }
+    }
+
+    @Test
+    fun `the screen is the page's, wherever the band begins`() {
+        for (alpha in listOf(115, 178)) {
+            val whole = markerBand(0, 0, 64, 64, alpha shl 24, screened = true)
+            val part = markerBand(7, 5, 20, 20, alpha shl 24, screened = true)
+            for (y in 0 until 20) for (x in 0 until 20) assertEquals(whole[(y + 5) * 64 + x + 7], part[y * 20 + x])
+        }
     }
 }

@@ -165,7 +165,8 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
   panel's frame held the same 11,819 black pixels in the same places. But the system wrote 0xe8 in place of 0xf0 into the
   frame at **every white pixel with black on three or four of its four sides** (5,011 of them, and no others), which looks like the
   panel's own clean-up (`persist.ebook.regaltype` 4), and those are driven afresh. A marker's fine dither is full of them, pencil shading has some, a
-  solid pen none. With the marker dithered in 2 x 2 blocks, at the same darkness, the same stroke had 2.
+  solid pen none. With the marker dithered in 2 x 2 blocks, at the same darkness, the same stroke had 2, and
+  the change was gone, but the texture was "much worse" (Greg, test 28). So `MarkerScreen`: single-pixel dots in 3 x 3 cells.
 - **MINI's pen lands firm**: the first sample of a written stroke reads 0.27 to 0.57, and only light shading starts under 0.1.
 - The start of small curved letters was missing in both, and in Sketch: `GraphiteGrain`'s landing trim, not the device. It now
   scales with the lead's width.
