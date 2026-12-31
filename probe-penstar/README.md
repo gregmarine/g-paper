@@ -167,6 +167,7 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
   panel's own clean-up (`persist.ebook.regaltype` 4), and those are driven afresh. A marker's fine dither is full of them, pencil shading has some, a
   solid pen none. With the marker dithered in 2 x 2 blocks, at the same darkness, the same stroke had 2, and
   the change was gone, but the texture was "much worse" (Greg, test 28). So `MarkerScreen`: single-pixel dots in 3 x 3 cells.
+  Its darker tones must keep every black pixel of the lighter ones: a first version did not, and overlaps refreshed (test 29).
 - **MINI's pen lands firm**: the first sample of a written stroke reads 0.27 to 0.57, and only light shading starts under 0.1.
 - The start of small curved letters was missing in both, and in Sketch: `GraphiteGrain`'s landing trim, not the device. It now
   scales with the lead's width.

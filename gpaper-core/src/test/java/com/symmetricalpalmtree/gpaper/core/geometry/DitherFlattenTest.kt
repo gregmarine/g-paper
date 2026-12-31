@@ -1,6 +1,7 @@
 package com.symmetricalpalmtree.gpaper.core.geometry
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -821,7 +822,7 @@ class DitherFlattenTest {
     }
 
     @Test
-    fun `a flat marker on its screen shuts no white pixel in, at any tone, and is as dark as asked`() {
+    fun `a flat marker on its screen shuts no white pixel in up to five in nine, and is as dark as asked`() {
         val w = 194
         for (alpha in 1..255) {
             val out = markerBand(0, 0, w, w, alpha shl 24, screened = true)
@@ -830,8 +831,8 @@ class DitherFlattenTest {
                 if (out[y * w + x].toInt() != 0) continue
                 if (out[y * w + x - 1] + out[y * w + x + 1] + out[(y - 1) * w + x] + out[(y + 1) * w + x] >= 3) shutIn++
             }
-            assertEquals("alpha $alpha", 0, shutIn)
-            assertEquals("alpha $alpha", alpha / 255.0, out.sum() / (w * w).toDouble(), 0.04)
+            if (alpha <= 141) assertEquals("alpha $alpha", 0, shutIn)
+            assertEquals("alpha $alpha", alpha / 255.0, out.sum() / (w * w).toDouble(), 0.01)
         }
     }
 
@@ -841,6 +842,20 @@ class DitherFlattenTest {
             val on = markerBand(0, 0, 192, 192, alpha shl 24, screened = true).sum() / 36864.0
             val off = markerBand(0, 0, 192, 192, alpha shl 24, screened = false).sum() / 36864.0
             assertEquals(off, on, 0.012)
+        }
+    }
+
+    @Test
+    fun `a darker tone never turns a black pixel white again`() {
+        for (y in 0 until 192) for (x in 0 until 192) {
+            var was = false
+            for (grey in 255 downTo 0) {
+                val now = MarkerScreen.black(grey, x, y)
+                assertTrue("$x $y $grey", now || !was)
+                was = now
+            }
+            assertTrue(was)
+            assertFalse(MarkerScreen.black(255, x, y))
         }
     }
 
