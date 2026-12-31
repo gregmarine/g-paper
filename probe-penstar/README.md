@@ -153,6 +153,8 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
   left as they are on his word, until he sketches for real: the marker's start shifts a little (likely the dab, then the flat end
   turning until the start's zone closes, `MarkerTrim`), and a slight change at the lift, more with the marker (cause not looked
   for; the dots kept should be the dots drawn).
+- **Test 19, eraser and undo in Sketch, 2026-12-31**: passed. Pencil comes up as he rubs, with a slight but noticeable lag: the ink
+  layer cannot lighten, so a rub is shown by the window's own frames. No flashing, nothing left behind by Undo or Redo.
 - **MINI's pen lands firm**: the first sample of a written stroke reads 0.27 to 0.57, and only light shading starts under 0.1.
 - The start of small curved letters was missing in both, and in Sketch: `GraphiteGrain`'s landing trim, not the device. It now
   scales with the lead's width.
