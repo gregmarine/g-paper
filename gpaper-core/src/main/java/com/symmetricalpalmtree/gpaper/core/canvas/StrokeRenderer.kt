@@ -185,24 +185,11 @@ internal object StrokeRenderer {
         width: Float,
         paint: Paint,
     ) {
-        if (points.isEmpty()) return
-        paint.color = withAlphaFactor(color, MARKER_ALPHA)
-        paint.strokeCap = Paint.Cap.BUTT
-        val half = width / 2f
-        // The nib as it landed, and the stroke growing out of it (0.1.72, [MarkerTrim.nib]).
-        val nib = MarkerTrim.nib(points[0], half)
-        val stroking = paint.style
-        paint.style = Paint.Style.FILL
-        canvas.drawRect(nib.left.toFloat(), nib.top.toFloat(), nib.right.toFloat(), nib.bottom.toFloat(), paint)
-        paint.style = stroking
-        if (MarkerTrim.onlyNib(points, half)) return
         // One drawPath = one coverage pass, so the translucency stays uniform even where the
-        // path self-overlaps; and none of it over the nib, which would be darker for it. The
-        // ends are kept flat (0.1.69, [MarkerTrim.trim]).
-        val save = canvas.save()
-        canvas.clipOutRect(nib.left, nib.top, nib.right, nib.bottom)
-        canvas.drawPath(polylinePath(MarkerTrim.trim(points, half)), paint)
-        canvas.restoreToCount(save)
+        // path self-overlaps. Round at both ends: a round start is the same whichever way the
+        // stroke leaves it, so the mark under a nib just landed never has to change.
+        paint.color = withAlphaFactor(color, MARKER_ALPHA)
+        drawPen(canvas, points, paint)
     }
 
     private fun drawDash(canvas: Canvas, points: List<StrokePoint>, width: Float, paint: Paint) {
