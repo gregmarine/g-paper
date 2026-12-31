@@ -41,7 +41,7 @@ behind one API. Extracted and redesigned from the Notesprout drawing engines.
 | `gpaper-core` | Public API + generic Canvas engine. Near-zero dependencies. |
 | `gpaper-onyx` | BOOX (Onyx) adapter — SDK raw-drawing pipeline, EPD handling. |
 | `gpaper-ratta` | Supernote (Ratta) adapter — direct firmware ink binder, **zero added dependencies**. |
-| `gpaper-penstar` | Penstar adapter (eNote Mini) — firmware pen service over Binder, zero added dependencies. In progress. |
+| `gpaper-penstar` | Penstar adapter (eNote Mini) — firmware pen service over Binder, and the panel's ink layer on a raster page; zero added dependencies. |
 | `demo` | Demo app exercising the library on real devices. |
 
 Apps add only the modules for the devices they target; `gpaper-core` alone covers generic
@@ -50,13 +50,14 @@ Android. `gpaper-onyx` brings the BOOX SDK's build baggage (see the
 
 ## Quickstart
 
-Publish to mavenLocal (0.1.70 is mavenLocal-only), add `mavenLocal()` to your repositories, then:
+Publish to mavenLocal (0.1.71 is mavenLocal-only), add `mavenLocal()` to your repositories, then:
 
 ```kotlin
 dependencies {
-    implementation("com.symmetricalpalmtree.gpaper:gpaper-core:0.1.70")
-    implementation("com.symmetricalpalmtree.gpaper:gpaper-onyx:0.1.70")  // only if you target BOOX
-    implementation("com.symmetricalpalmtree.gpaper:gpaper-ratta:0.1.70") // only if you target Supernote
+    implementation("com.symmetricalpalmtree.gpaper:gpaper-core:0.1.71")
+    implementation("com.symmetricalpalmtree.gpaper:gpaper-onyx:0.1.71")  // only if you target BOOX
+    implementation("com.symmetricalpalmtree.gpaper:gpaper-ratta:0.1.71") // only if you target Supernote
+    implementation("com.symmetricalpalmtree.gpaper:gpaper-penstar:0.1.71") // only if you target Penstar
 }
 ```
 

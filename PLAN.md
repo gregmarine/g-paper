@@ -3534,7 +3534,7 @@ that keeps the decisions recorded above.
 
 888 tests (444 a variant; 7 new, `MarkerTrimTest`). Gate: Greg's Nomad walk through Soil.
 
-### Penstar engine — in progress (branch `penstar`, unversioned)
+### Penstar engine — 0.1.71 (merged 2026-12-31)
 
 `gpaper-penstar`, for the eNote Mini, from the probe's walk (`probe-penstar/README.md`). First
 step, granted by Greg 2026-12-29: the even black pen by the pen service (pen 15), the eraser end
@@ -3552,7 +3552,7 @@ service's two dot patterns, the true grey shown when the hand pauses. They need 
 Greg sets that per app in the tablet's own settings, with the contrast left at its default (test 16),
 and the engine never does (2026-12-29).
 
-**A raster page is painted by us** (Greg, 2026-12-31; 0.1.71-penstar.2, walked in Sketch, tests 14 to 23): pencil, gel pen
+**A raster page is painted by us** (Greg, 2026-12-31; 0.1.71, walked in Sketch, tests 14 to 23): pencil, gel pen
 and marker as black dots into the panel's ink layer (`InkPanel`), over a window that shows the page as the
 same dots (`RasterInk`), so nothing is meant to change at the lift. The module now carries a small C file, as
 `gpaper-ratta` does. `DitherFlatten` moved to core, unchanged, so both engines flatten by the one rule.
