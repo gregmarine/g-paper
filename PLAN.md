@@ -3569,4 +3569,4 @@ the live lay of both engines rewrites the new segment only. In core, so on every
 On Penstar only, the marker is dithered by `MarkerScreen` rather than blue noise: MINI's panel drives afresh every white
 pixel with black on three or four sides, which was the change at the lift. Every other tool, and the marker on the
 Supernotes, dithers as before. The demo's raster page has a Marker button, and `--ez markers true` draws a set of them.
-Walk: tests 25 to 30, `probe-penstar/README.md`.
+Walk: tests 25 to 30, `probe-penstar/README.md`; test 31 in Sketch itself on MINI, passed. Merged 2026-12-31.
