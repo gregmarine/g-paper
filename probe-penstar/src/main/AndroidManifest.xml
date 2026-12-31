@@ -13,6 +13,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The live line for the pencil: set up from adb, see PencilActivity. -->
+        <activity
+            android:name=".PencilActivity"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait" />
         <!-- Off until someone turns it on in Accessibility: does a key filter see the buttons? -->
         <service
             android:name=".KeyService"

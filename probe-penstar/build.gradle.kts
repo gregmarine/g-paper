@@ -5,7 +5,8 @@ plugins {
 
 // Penstar probe — a from-scratch, dependency-free app that asks a Penstar tablet, by hand, what an
 // ordinary (untrusted_app) process may do with its pen, its live-ink service, its panel and its
-// buttons. It depends on nothing in g-paper on purpose: every result is the device's, not ours.
+// buttons. MainActivity uses nothing of g-paper's on purpose: every result is the device's, not ours.
+// Only PencilActivity does, for the real pencil's grain, which is what it compares a live line with.
 android {
     namespace = "com.symmetricalpalmtree.gpaper.probepenstar"
     compileSdk = 35
@@ -32,4 +33,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation(project(":gpaper-core"))
 }

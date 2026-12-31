@@ -133,6 +133,25 @@ Double presses arrive as two presses. While the popup is up the pen service drop
   (`debug.sys.clr_adj_contrast`), the launcher and the note app mode 7, the launcher contrast 0. A `#505050` stroke looked
   black in 13 with 5.0. Both are properties the `eink` binder sets (5), and SystemUI sets them again at every app change.
 
+### The pencil's live line, two ways (Greg, 2026-12-31; `PencilActivity`, lead 1 px, shade #505050)
+
+Drawn by the window, as any pen but the even one is today: "unbearable" lag, in Sketch itself.
+
+- **B, the service's pencil** (pen 1, width 4, ink 1), our flecks shown 0.7 s after the pause: keeps up, looks like pencil,
+  darkens with pressure; but at the pause it "flashes badly", with a small change of darkness and texture. The same
+  in both refresh modes tried. Width 3 was not tried.
+- **C, our own flecks into the ink layer** (0x7006 and 0x7007, the service's area claimed but off), dithered to black dots, the
+  window drawing the same dots beneath: keeps up, looks like pencil, darkens with pressure, and **nothing changes at the
+  lift or after it**. Greg's own strokes, in a debug build: drawn 3 to 8 ms behind the sample on average, 29 at worst; a send
+  0.2 to 0.3 ms.
+- **The ink layer lies as the frames do**: (x, y) = (screen y, 1404 - 1 - screen x), both ways round from the service's
+  areas. Found by looking for the service's own strokes in it.
+- **MINI's pen lands firm**: the first sample of a written stroke reads 0.27 to 0.57, and only light shading starts under 0.1.
+- The start of small curved letters was missing in both, and in Sketch: `GraphiteGrain`'s landing trim, not the device. It now
+  scales with the lead's width.
+- A width of 1404 went to the service once by mistake (a View's own `width`); nothing was drawn with it and nothing
+  crashed. The probe refuses anything outside 3 to 80 now.
+
 ## Not yet tried
 
 Our own drawing matched to the textured pens (1, 6, 20, 22), with Ink under · pens 20 and 22 wider

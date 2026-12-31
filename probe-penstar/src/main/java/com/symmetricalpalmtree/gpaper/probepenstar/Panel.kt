@@ -22,6 +22,7 @@ class Panel private constructor(private val fd: Int, private val map: ByteBuffer
         private const val MAP_LEN = 0x1900000L   // what the live-ink service maps
         private const val WORDS = 17
         private const val SLOT = 5 shl 20
+        private const val INK_SLOT = 4
         private const val MODE_OVERLAY = 1
         private const val MODE_PART_GC16 = 7
 
@@ -100,6 +101,47 @@ class Panel private constructor(private val fd: Int, private val map: ByteBuffer
                 n.entries.joinToString("/") { "%02x:%d".format(it.key, it.value) }
             })
         }
+    }
+
+    // ---- the ink layer, written stroke by stroke ------------------------------------------------
+    // It lies as the frames do: a layer position is (screen y, height - 1 - screen x), found by looking
+    // for the service's own strokes in it. One byte a pixel: 0x00 black, 0xff nothing.
+
+    /** Put [black] (row by row, [w] across) at screen ([left], [top]); true is ink, false is nothing. */
+    fun putInk(left: Int, top: Int, w: Int, h: Int, black: BooleanArray) {
+        val base = INK_SLOT * SLOT
+        for (y in 0 until h) for (x in 0 until w) {
+            val lx = top + y; val ly = height - 1 - (left + x)
+            if (lx in 0 until width && ly in 0 until height) map.put(base + ly * stride + lx, if (black[y * w + x]) 0 else -1)
+        }
+    }
+
+    /** Nothing in the ink layer. Not sent: the caller has the service drop it. */
+    fun wipeInk() {
+        val row = ByteArray(stride) { -1 }
+        val b = map.duplicate()
+        for (y in 0 until height) { b.position(INK_SLOT * SLOT + y * stride); b.put(row) }
+    }
+
+    /** Show a screen rect of the ink layer. Blocks while the driver is busy, so never on the main thread. */
+    fun sendInk(left: Int, top: Int, right: Int, bottom: Int): Int {
+        val b = info()
+        val r = Native.ioctl(fd, GET_OSD, b)
+        if (r < 0) return r
+        if (b.getInt(0) != INK_SLOT * SLOT) { Log.w(TAG, "ink layer moved to ${b.getInt(0)}; nothing sent"); return -1 }
+        val x1 = (top.coerceIn(0, width)) and 7.inv(); val x2 = ((bottom + 7) and 7.inv()).coerceIn(0, width)
+        window(b, MODE_OVERLAY, x1, (height - right).coerceIn(0, height), x2, (height - left).coerceIn(0, height))
+        return Native.ioctl(fd, SEND_OSD, b)
+    }
+
+    /** Whether the ink layer holds ink at, or one pixel round, a panel position. Reads only. */
+    fun inked(x: Int, y: Int): Boolean {
+        for (dy in -1..1) for (dx in -1..1) {
+            val px = x + dx; val py = y + dy
+            if (px !in 0 until width || py !in 0 until height) continue
+            if (map.get(INK_SLOT * SLOT + py * stride + px).toInt() and 0xff == 0) return true
+        }
+        return false
     }
 
     /** A black square through the ink layer the live-ink service uses. */

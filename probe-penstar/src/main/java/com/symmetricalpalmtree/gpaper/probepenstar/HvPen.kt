@@ -72,7 +72,8 @@ object HvPen {
      */
     val PENS = listOf(1, 2, 6, 15, 20, 22)
     fun pen(h: Long, v: Int) { require(v in PENS) { "pen $v is not known to be safe" }; send(6) { writeLong(h); writeInt(v) } }
-    fun width(h: Long, v: Int) = send(7) { writeLong(h); writeInt(v) }
+    /** Nothing past what the vendor's note app sends any pen: 1404 went out once by mistake (a View's own width). */
+    fun width(h: Long, v: Int) { require(v in 3..80) { "width $v is not known to be safe" }; send(7) { writeLong(h); writeInt(v) } }
     fun color(h: Long, v: Int) = send(8) { writeLong(h); writeInt(v) }
     fun enable(h: Long, on: Boolean) = send(9) { writeLong(h); writeInt(if (on) 1 else 0) }
     fun active(h: Long, on: Boolean) = send(10) { writeLong(h); writeInt(if (on) 1 else 0) }
