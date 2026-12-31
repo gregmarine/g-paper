@@ -50,14 +50,14 @@ Android. `gpaper-onyx` brings the BOOX SDK's build baggage (see the
 
 ## Quickstart
 
-Publish to mavenLocal (0.1.71 is mavenLocal-only), add `mavenLocal()` to your repositories, then:
+Publish to mavenLocal (0.1.72 is mavenLocal-only), add `mavenLocal()` to your repositories, then:
 
 ```kotlin
 dependencies {
-    implementation("com.symmetricalpalmtree.gpaper:gpaper-core:0.1.71")
-    implementation("com.symmetricalpalmtree.gpaper:gpaper-onyx:0.1.71")  // only if you target BOOX
-    implementation("com.symmetricalpalmtree.gpaper:gpaper-ratta:0.1.71") // only if you target Supernote
-    implementation("com.symmetricalpalmtree.gpaper:gpaper-penstar:0.1.71") // only if you target Penstar
+    implementation("com.symmetricalpalmtree.gpaper:gpaper-core:0.1.72")
+    implementation("com.symmetricalpalmtree.gpaper:gpaper-onyx:0.1.72")  // only if you target BOOX
+    implementation("com.symmetricalpalmtree.gpaper:gpaper-ratta:0.1.72") // only if you target Supernote
+    implementation("com.symmetricalpalmtree.gpaper:gpaper-penstar:0.1.72") // only if you target Penstar
 }
 ```
 

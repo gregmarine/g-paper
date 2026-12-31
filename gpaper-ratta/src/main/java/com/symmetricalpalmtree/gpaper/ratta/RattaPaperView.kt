@@ -20,7 +20,6 @@ import com.symmetricalpalmtree.gpaper.core.canvas.LassoTrailChrome
 import com.symmetricalpalmtree.gpaper.core.canvas.PencilInk
 import com.symmetricalpalmtree.gpaper.core.geometry.DitherFlatten
 import com.symmetricalpalmtree.gpaper.core.geometry.GraphiteGrain
-import com.symmetricalpalmtree.gpaper.core.geometry.MarkerTrim
 import com.symmetricalpalmtree.gpaper.core.model.Stroke
 import com.symmetricalpalmtree.gpaper.core.model.StrokePoint
 import com.symmetricalpalmtree.gpaper.core.model.StrokeStyle
@@ -602,7 +601,7 @@ internal class RattaPaperView(context: Context) : CanvasPaperView(context) {
      * can be built up a MotionEvent at a time and then *be* the mark.
      *
      * **The marker can since Phase 51 (0.1.68)**, and not by bending it: a `MARKER` is one
-     * translucent coverage pass over the whole path with butt ends, so its live layer is
+     * translucent coverage pass over the whole path, so its live layer is
      * built by drawing the *whole* path so far each time, clipped to what is new, and
      * merging with a max rather than an over ([extendLiveMarker]) — the layer after any
      * number of events is what one `drawPath` of the polyline gives. The others are not
@@ -1135,10 +1134,6 @@ internal class RattaPaperView(context: Context) : CanvasPaperView(context) {
      */
     private var laidInkCount = 0
 
-    /** For a marker: the index the end's trim zone began at on the last lay ([MarkerTrim.stableIndex]),
-     *  so the next lay rewrites the layer from there — the trimmed end moves as the stroke grows. */
-    private var markerStableIndex = 0
-
     /** Where the view sits on screen, read once per contact: the panel's coordinates are
      *  the screen's, and a mid-layout read lies. */
     private val contactScreenLoc = IntArray(2)
@@ -1281,19 +1276,16 @@ internal class RattaPaperView(context: Context) : CanvasPaperView(context) {
      * clipped to the rect of what is new, and merged into [mask] with a **max** rather than
      * an over.
      *
-     * A marker is one translucent coverage pass with butt ends: two segments laid
-     * `SRC_OVER` would be 68 % where they join instead of 45 %, and a butt end laid at
-     * every event would leave a step at each. So the path is drawn **whole** every time,
+     * A marker is one translucent coverage pass: two segments laid
+     * `SRC_OVER` would be 68 % where they join instead of 45 %. So the path is drawn **whole** every time,
      * clipped to the part of the layer that can have changed, and that part is
      * **rewritten** — the new lay replaces what was there, inside the rect. Since the
      * whole path is drawn, the rect's contents are exactly one `drawPath` of the polyline so
      * far, and outside the rect nothing changed; so the layer after *n* events is
      * bit-identical to one `drawPath` of the whole polyline. What can have changed is the
-     * new segment and the **end's trim zone** ([MarkerTrim], 0.1.69): the renderer drops
-     * the samples within half the width of the end, so the end's straight finish is redrawn
-     * from where that zone began at the last lay ([markerStableIndex]). Its cost is an O(n)
+     * new segment alone: both ends are round (0.1.72), so nothing already laid moves. Its cost is an O(n)
      * path per event, pennies beside the grain sweep this path was built to escape. A single
-     * sample lays nothing — a dab is not a subset of any path, and [bakeCapturedStroke]
+     * sample lays nothing — one sample is no path yet, and [bakeCapturedStroke]
      * hands a one-point marker to the base.
      */
     private fun extendLiveMarker(points: List<StrokePoint>, mask: ByteArray) {
@@ -1312,23 +1304,11 @@ internal class RattaPaperView(context: Context) : CanvasPaperView(context) {
     }
 
     /**
-     * The rect a marker lay rewrites: the bounds of every sample from the earlier of the last
-     * laid point and where the end's trim zone began at the last lay, to the newest sample —
-     * from the first sample while the start's zone is open ([MarkerTrim.startUnsettled]) —
-     * padded as [inkBounds] pads. Updates [markerStableIndex] for the next lay. Null when none
-     * of it is on screen.
+     * The rect a marker lay rewrites: the bounds of every sample from the last laid point to
+     * the newest, padded as [inkBounds] pads. Null when none of it is on screen.
      */
-    private fun markerLayRect(points: List<StrokePoint>): Rect? {
-        val half = penWidth / 2f
-        val stable = MarkerTrim.stableIndex(points, half)
-        // While the start's zone is still open (0.1.70) the mark's first segment — or its
-        // being a dab at all — can still move, so the lay rewrites it from the first point;
-        // and the next lay must too, since this one may have drawn there.
-        val unsettled = MarkerTrim.startUnsettled(points, half)
-        val from = if (unsettled) 0 else minOf(if (laidInkCount == 0) 0 else laidInkCount - 1, markerStableIndex, stable)
-        markerStableIndex = if (unsettled) 0 else stable
-        return inkBounds(points.subList(from.coerceIn(0, points.size - 1), points.size))
-    }
+    private fun markerLayRect(points: List<StrokePoint>): Rect? =
+        inkBounds(points.subList((laidInkCount - 1).coerceIn(0, points.size - 1), points.size))
 
     /** The view-space rect a run of pen samples covers: the points' bounds pushed out by
      *  half the lead's width for the round cap, plus two px for the anti-aliased rim and
@@ -2353,7 +2333,6 @@ internal class RattaPaperView(context: Context) : CanvasPaperView(context) {
         liveEvents = 0
         laidFlecks = 0
         laidInkCount = 0
-        markerStableIndex = 0
         contactLayer = RasterLayer.of(penStyle)
         contactInk = pencilInk(penColor)
         contactPenColor = penColor
@@ -2380,7 +2359,6 @@ internal class RattaPaperView(context: Context) : CanvasPaperView(context) {
         liveLayer(contactLayer)?.let { clearMaskRect(it, liveRect) }
         laidFlecks = 0
         laidInkCount = 0
-        markerStableIndex = 0
         liveRect.setEmpty()
     }
 
@@ -2430,7 +2408,6 @@ internal class RattaPaperView(context: Context) : CanvasPaperView(context) {
         contactTrailCrosses = tool == Tool.LASSO_ERASER
         trail = null
         laidInkCount = 0
-        markerStableIndex = 0
         liveRect.setEmpty()
         // Chrome, in black, on the ink layer — the flatten reads the colour from here.
         contactLayer = RasterLayer.INK
@@ -2511,7 +2488,6 @@ internal class RattaPaperView(context: Context) : CanvasPaperView(context) {
         if (!liveRect.isEmpty) postRectFromDither(Rect(liveRect))
         liveRect.setEmpty()
         laidInkCount = 0
-        markerStableIndex = 0
     }
 
     // ── The bake IS the live layer (Phase 29) ────────────────────────────────
@@ -2574,7 +2550,7 @@ internal class RattaPaperView(context: Context) : CanvasPaperView(context) {
             }
             color = contactInk.color
         } else if (layer == RasterLayer.MARKER) {
-            // A one-sample marker was never laid (a dab is no subset of a path): the base
+            // A one-sample marker was never laid (one sample is no path yet): the base
             // composites it as it always did.
             if (stroke.points.size < 2) return false
             // The tail the lift carried, through the whole-path lay — see extendLiveMarker.

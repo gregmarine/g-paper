@@ -149,10 +149,8 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
 - **C is the way (Greg, 2026-12-31), and for all three pens**: "the closest to what you see is what you get is best". Built into
   `gpaper-penstar` for every raster page (`RasterInk`, `InkPanel`), 0.1.71-penstar.2. Injected strokes in Sketch, a debug build: 0.9 to
   1.9 ms an event for the pencil and the gel pen, 2.8 to 3.8 for a 36 px marker, 2 to 4 ms behind the sample.
-- **Test 18, Greg's walk of it in Sketch, 2026-12-31**: all three pens keep up and look right; crossings acceptable. Two things
-  left as they are on his word, until he sketches for real: the marker's start shifts a little (likely the dab, then the flat end
-  turning until the start's zone closes, `MarkerTrim`), and a slight change at the lift, more with the marker (cause not looked
-  for; the dots kept should be the dots drawn).
+- **Test 18, Greg's walk of it in Sketch, 2026-12-31**: all three pens keep up and look right; crossings acceptable. Two
+  findings, both fixed the same day in 0.1.72: the marker's start shifted a little, and it changed slightly at the lift (below).
 - **Test 19, eraser and undo in Sketch, 2026-12-31**: passed. Pencil comes up as he rubs, with a slight but noticeable lag: the ink
   layer cannot lighten, so a rub is shown by the window's own frames. No flashing, nothing left behind by Undo or Redo.
 - **Test 20, the stylus smudge in Sketch, 2026-12-31**: passed. "The blending looks really good"; less lag than the eraser, no flash.
@@ -161,6 +159,13 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
 - **Test 23, hidden toolbars, copy page and paste ink, 2026-12-31**: passed. The Sketch walk is complete.
 - **Test 24, the landing trim on the Nomad, 2026-12-31** (the demo's raster page, leads 1.2 and 4 px): passed. Letters whole, clean
   starts, the pencil he is used to, nothing changes at the lift.
+- **Why a marker changed at the lift, 2026-12-31**: not our pixels. Read back 2.5 s after a stroke, the ink layer, the window and the
+  panel's frame held the same 11,819 black pixels in the same places. But the system wrote 0xe8 in place of 0xf0 into the
+  frame at **every white pixel with black on three or four of its four sides** (5,011 of them, and no others), which looks like the
+  panel's own clean-up (`persist.ebook.regaltype` 4), and those are driven afresh. A marker's fine dither is full of them, pencil shading has some, a
+  solid pen none. With the marker dithered in 2 x 2 blocks, at the same darkness, the same stroke had 2, and
+  the change was gone, but the texture was "much worse" (Greg, test 28). So `MarkerScreen`: single-pixel dots in 3 x 3 cells.
+  Its darker tones must keep every black pixel of the lighter ones: a first version did not, and overlaps refreshed (test 29).
 - **MINI's pen lands firm**: the first sample of a written stroke reads 0.27 to 0.57, and only light shading starts under 0.1.
 - The start of small curved letters was missing in both, and in Sketch: `GraphiteGrain`'s landing trim, not the device. It now
   scales with the lead's width.
@@ -171,4 +176,6 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
 
 Our own drawing matched to the textured pens (1, 6, 20, 22), with Ink under · pens 20 and 22 wider
 than 6 · whether the mode holds after leaving the app and coming back · a full page of Soil's own size and speed.
-
+- **Tests 25 to 30, the marker's start and its lift, 2026-12-31** (the demo; 25 and 26 on the Nomad, the rest on MINI): an upright square
+  kept at the start did not shift but showed its corners on a diagonal; round ends passed on both. On `MarkerScreen` a single
+  coat "still works perfectly" and does not change at the lift; an overlap refreshes "only slightly", acceptable. The same in every refresh mode.

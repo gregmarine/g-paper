@@ -7,7 +7,6 @@ import android.graphics.Paint
 import android.graphics.Path
 import com.symmetricalpalmtree.gpaper.core.geometry.Geometry
 import com.symmetricalpalmtree.gpaper.core.geometry.GraphiteGrain
-import com.symmetricalpalmtree.gpaper.core.geometry.MarkerTrim
 import com.symmetricalpalmtree.gpaper.core.model.StrokePoint
 import com.symmetricalpalmtree.gpaper.core.model.StrokeStyle
 
@@ -185,24 +184,11 @@ internal object StrokeRenderer {
         width: Float,
         paint: Paint,
     ) {
-        // One drawPath = one coverage pass, so the translucency stays uniform even where
-        // the path self-overlaps.
+        // One drawPath = one coverage pass, so the translucency stays uniform even where the
+        // path self-overlaps. Round at both ends: a round start is the same whichever way the
+        // stroke leaves it, so the mark under a nib just landed never has to change.
         paint.color = withAlphaFactor(color, MARKER_ALPHA)
-        paint.strokeCap = Paint.Cap.BUTT
-        val half = width / 2f
-        // One sample, or a scrub too small to leave a path once its ends are trimmed
-        // (0.1.70): a dab, never a sliver or nothing — see [MarkerTrim.dab].
-        val dab = MarkerTrim.dab(points, half)
-        if (dab != null) {
-            val p = dab
-            paint.style = Paint.Style.FILL
-            canvas.drawRect(p.x - half, p.y - half, p.x + half, p.y + half, paint)
-            return
-        }
-        // The ends kept flat (0.1.69): the samples inside half the width of either end are
-        // dropped, so the butt cap sits on one straight segment rather than on a wobble —
-        // see [MarkerTrim].
-        canvas.drawPath(polylinePath(MarkerTrim.trim(points, half)), paint)
+        drawPen(canvas, points, paint)
     }
 
     private fun drawDash(canvas: Canvas, points: List<StrokePoint>, width: Float, paint: Paint) {

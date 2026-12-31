@@ -331,6 +331,9 @@ object DitherFlatten {
      * for the settled tone. [marker] (Phase 51) is the marker image over the same band,
      * read only when [hasMarker]; it goes over everything and counts as a mark.
      *
+     * With [screenMarker] whatever the marker covers goes through [MarkerScreen] instead of the
+     * blue noise, for a panel that refreshes white pixels shut in by black ones (Penstar, 0.1.72).
+     *
      * There is **no live layer** here, deliberately: this is the display half, where a
      * mark is already in the graphite image. The live half stays on [black] — it works a
      * fleck's rect at a time, where none of this bookkeeping would pay for itself.
@@ -354,6 +357,7 @@ object DitherFlatten {
         hasSheet: Boolean = false,
         marker: IntArray = EMPTY,
         hasMarker: Boolean = false,
+        screenMarker: Boolean = false,
     ) {
         if (w <= 0 || h <= 0) return
         val n = w * h
@@ -374,6 +378,7 @@ object DitherFlatten {
         val limit = LIMIT
         val thresholds = ByteArray(BlueNoise64.SIZE)
         val cut = IntArray(BlueNoise64.SIZE)
+        val screened = screenMarker && m
         for (y in 0 until h) {
             BlueNoise64.row(y0 + y, thresholds)
             for (j in 0 until BlueNoise64.SIZE) {
@@ -458,7 +463,7 @@ object DitherFlatten {
                 // answer.
                 out[dst + x] =
                     if (settled && (gp or kp or mp) ushr 24 != 0) (255 - grey).toByte()
-                    else if (limit[grey] < cut[phase]) inked else blank
+                    else if (if (screened && mp ushr 24 != 0) MarkerScreen.black(grey, x0 + x, y0 + y) else limit[grey] < cut[phase]) inked else blank
                 x++
                 phase = (phase + 1) and (BlueNoise64.SIZE - 1)
             }
