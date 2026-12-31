@@ -63,6 +63,11 @@ the Ratta 0…31 pen-code sweep recorded in Notesprout's `app/src/debug/AndroidM
   before-image as a `RasterPatch`, and `swapPageRaster` puts it back and leaves the array holding
   what was there — one entry serves redo, no second copy of an 18 MB page mid-undo, and on Onyx
   only the patched region is refreshed. The swap runs row by row through one reused buffer.
+- **On Penstar the marker has its own dots (0.1.72, `MarkerScreen`).** MINI's panel drives afresh every
+  white pixel with black on three or four of its sides, and that showed as a change at the lift. A pattern there must shut in no
+  white pixel at one coat, and must be one threshold a pixel: a pixel that goes back to white under a second
+  coat forces a refresh. Everything else, and the marker elsewhere, stays on `BlueNoise64`.
+- **The marker is round at both ends (0.1.72, Greg)**, so the first mark never shifts as the stroke finds its direction.
 - **The sheet is what the page lies on, never the page (Phase 46, 0.1.61, `setSheet`).** The
   "textured sheet under a raster page" Phase 13 left room for: a host bitmap (grid, reference
   photo) drawn over white and the template and **under** both page images — on the window via
