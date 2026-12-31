@@ -161,6 +161,11 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
 - **Test 23, hidden toolbars, copy page and paste ink, 2026-12-31**: passed. The Sketch walk is complete.
 - **Test 24, the landing trim on the Nomad, 2026-12-31** (the demo's raster page, leads 1.2 and 4 px): passed. Letters whole, clean
   starts, the pencil he is used to, nothing changes at the lift.
+- **Why a marker changed at the lift, 2026-12-31**: not our pixels. Read back 2.5 s after a stroke, the ink layer, the window and the
+  panel's frame held the same 11,819 black pixels in the same places. But the system wrote 0xe8 in place of 0xf0 into the
+  frame at **every white pixel with black on three or four of its four sides** (5,011 of them, and no others), which looks like the
+  panel's own clean-up (`persist.ebook.regaltype` 4), and those are driven afresh. A marker's fine dither is full of them, pencil shading has some, a
+  solid pen none. With the marker dithered in 2 x 2 blocks, at the same darkness, the same stroke had 2.
 - **MINI's pen lands firm**: the first sample of a written stroke reads 0.27 to 0.57, and only light shading starts under 0.1.
 - The start of small curved letters was missing in both, and in Sketch: `GraphiteGrain`'s landing trim, not the device. It now
   scales with the lead's width.

@@ -104,6 +104,7 @@ internal class RasterInk(private val page: Page) {
             px(RasterLayer.GRAPHITE), has[RasterLayer.GRAPHITE.ordinal], px(RasterLayer.INK), has[RasterLayer.INK.ordinal],
             r.left, r.top, w, h, out, 0, w, InkPanel.BLACK, InkPanel.NOTHING, false,
             scratch[0], hasSheet, px(RasterLayer.MARKER), has[RasterLayer.MARKER.ordinal],
+            blockMarker = true,
         )
         return out
     }
