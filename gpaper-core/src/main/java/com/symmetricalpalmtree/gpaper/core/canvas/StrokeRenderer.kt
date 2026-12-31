@@ -185,24 +185,24 @@ internal object StrokeRenderer {
         width: Float,
         paint: Paint,
     ) {
-        // One drawPath = one coverage pass, so the translucency stays uniform even where
-        // the path self-overlaps.
+        if (points.isEmpty()) return
         paint.color = withAlphaFactor(color, MARKER_ALPHA)
         paint.strokeCap = Paint.Cap.BUTT
         val half = width / 2f
-        // One sample, or a scrub too small to leave a path once its ends are trimmed
-        // (0.1.70): a dab, never a sliver or nothing — see [MarkerTrim.dab].
-        val dab = MarkerTrim.dab(points, half)
-        if (dab != null) {
-            val p = dab
-            paint.style = Paint.Style.FILL
-            canvas.drawRect(p.x - half, p.y - half, p.x + half, p.y + half, paint)
-            return
-        }
-        // The ends kept flat (0.1.69): the samples inside half the width of either end are
-        // dropped, so the butt cap sits on one straight segment rather than on a wobble —
-        // see [MarkerTrim].
+        // The nib as it landed, and the stroke growing out of it (0.1.72, [MarkerTrim.nib]).
+        val nib = MarkerTrim.nib(points[0], half)
+        val stroking = paint.style
+        paint.style = Paint.Style.FILL
+        canvas.drawRect(nib.left.toFloat(), nib.top.toFloat(), nib.right.toFloat(), nib.bottom.toFloat(), paint)
+        paint.style = stroking
+        if (MarkerTrim.onlyNib(points, half)) return
+        // One drawPath = one coverage pass, so the translucency stays uniform even where the
+        // path self-overlaps; and none of it over the nib, which would be darker for it. The
+        // ends are kept flat (0.1.69, [MarkerTrim.trim]).
+        val save = canvas.save()
+        canvas.clipOutRect(nib.left, nib.top, nib.right, nib.bottom)
         canvas.drawPath(polylinePath(MarkerTrim.trim(points, half)), paint)
+        canvas.restoreToCount(save)
     }
 
     private fun drawDash(canvas: Canvas, points: List<StrokePoint>, width: Float, paint: Paint) {

@@ -177,10 +177,9 @@ layer after any number of events is one `drawPath` of the polyline; a one-sample
 appears at pen-up. **The ends stay flat (0.1.69):** the samples within half the width of either
 end are dropped before the path is drawn (`MarkerTrim`), so a hand's wobble at the lift never
 shows as a notch or a fan — the end is one straight segment to the point the pen lifted at.
-**A scrub is a dab (0.1.70):** a mark that never leaves a width-sized patch (its every sample
-in the end zones, its ends within half the width of each other), or whose trimmed path is
-under a pixel, is drawn as one square dab the marker's width at the middle of its bounds —
-never a sliver or nothing (`MarkerTrim.dab`).
+**The nib stays where it landed (0.1.72):** a marker begins as an upright square its own width on
+the first sample, and the stroke grows out of it; the square never moves or turns, and a mark
+that never leaves it is the square alone (`MarkerTrim.nib`).
 `renderToBitmap()` includes it.
 
 **The un-layered calls mean graphite, and that is a promise, not a default.** Every raster

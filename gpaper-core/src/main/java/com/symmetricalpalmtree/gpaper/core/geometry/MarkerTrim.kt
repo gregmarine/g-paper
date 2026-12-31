@@ -1,6 +1,7 @@
 package com.symmetricalpalmtree.gpaper.core.geometry
 
 import com.symmetricalpalmtree.gpaper.core.model.StrokePoint
+import kotlin.math.roundToInt
 
 /**
  * The marker's ends, kept flat (Phase 52, 0.1.69 — the host's decision, 2026-10-08: "keep flat
@@ -49,69 +50,60 @@ object MarkerTrim {
      * [points] with the wobble trimmed from both ends: the first point, the samples outside both
      * zones, and the last point. Never fewer than two points for an input of two or more, and the
      * input itself when nothing is in either zone.
+     *
+     * The first segment runs to the first sample outside the start's zone and **stays there**
+     * from the moment there is a finish worth drawing beyond it (0.1.72): a chord from the
+     * first point to the newest would swing as the hand curves, and the start with it.
      */
     fun trim(points: List<StrokePoint>, half: Float): List<StrokePoint> {
         if (points.size < 3) return points
         val s = stableStartIndex(points, half)
         val e = stableIndex(points, half)
         if (s == 1 && e == points.size - 2) return points
-        if (e < s) return listOf(points[0], points[points.size - 1])
+        val first = points[0]
+        val last = points[points.size - 1]
+        if (e < s) {
+            // Too near that sample, the finish would be a stub turning with every wobble.
+            val turns = s == points.size - 1 || dist2(points[s], last) < half * half / 4f
+            return if (turns) listOf(first, last) else listOf(first, points[s], last)
+        }
         val out = ArrayList<StrokePoint>(e - s + 3)
-        out += points[0]
+        out += first
         for (i in s..e) out += points[i]
-        out += points[points.size - 1]
+        out += last
         return out
     }
 
     /**
-     * Where a marker too small to be a path is laid as one **dab** (0.1.70) — a square the
-     * marker's width, centred on the middle of the mark's bounds — or null when it is a path.
-     *
-     * Trimming both ends of a small scrub leaves the segment between its first and last
-     * points, which can be a sliver or nothing at all while the hand clearly made a mark. So
-     * a mark is a dab when it is one sample; when the whole of it lies in the two end zones
-     * and its ends are within [half] of each other (it never left a width-sized patch); or
-     * when what the trim leaves is under a pixel long. The renderer asks this before it
-     * trims, so the bake and every engine's live lay agree.
+     * The nib as it lands (0.1.72; Greg, 2026-12-31: "in the real world, a marker's first mark
+     * wouldn't change"): a square the marker's width, upright, on the first point. It is there
+     * from the first sample, never moves, and the stroke grows out of it. On whole pixels, so
+     * that a renderer can lay the path round it without a seam.
      */
-    fun dab(points: List<StrokePoint>, half: Float): StrokePoint? {
-        if (points.isEmpty()) return null
-        if (points.size == 1) return points[0]
-        if (points.size >= 3 &&
-            stableIndex(points, half) < stableStartIndex(points, half) &&
-            dist2(points[0], points[points.size - 1]) < half * half
-        ) return centre(points)
-        if (length(trim(points, half)) < 1f) return centre(points)
-        return null
+    fun nib(first: StrokePoint, half: Float): Nib {
+        val across = (half * 2f).roundToInt().coerceAtLeast(1)
+        return Nib((first.x - half).roundToInt(), (first.y - half).roundToInt(), across)
+    }
+
+    /** See [nib]. */
+    data class Nib(val left: Int, val top: Int, val across: Int) {
+        val right: Int get() = left + across
+        val bottom: Int get() = top + across
+    }
+
+    /** Whether the mark is still its [nib] and nothing else: no sample has left the start's zone. */
+    fun onlyNib(points: List<StrokePoint>, half: Float): Boolean {
+        val limit = half * half
+        return points.all { dist2(it, points[0]) < limit }
     }
 
     /**
      * Whether the start's zone is still open: no sample but the newest has left it, so the
-     * trimmed path's first segment (and whether the mark is a [dab] at all) can still change
-     * as samples arrive. A live lay must then rewrite the mark from its first point.
+     * trimmed path's first segments (and whether the mark is [onlyNib]) can still change as
+     * samples arrive. A live lay must then rewrite the mark from its first point.
      */
     fun startUnsettled(points: List<StrokePoint>, half: Float): Boolean =
         points.size < 3 || stableStartIndex(points, half) >= stableIndex(points, half)
-
-    private fun centre(points: List<StrokePoint>): StrokePoint {
-        var minX = Float.MAX_VALUE
-        var minY = Float.MAX_VALUE
-        var maxX = -Float.MAX_VALUE
-        var maxY = -Float.MAX_VALUE
-        for (p in points) {
-            if (p.x < minX) minX = p.x
-            if (p.x > maxX) maxX = p.x
-            if (p.y < minY) minY = p.y
-            if (p.y > maxY) maxY = p.y
-        }
-        return StrokePoint((minX + maxX) / 2f, (minY + maxY) / 2f)
-    }
-
-    private fun length(points: List<StrokePoint>): Float {
-        var total = 0f
-        for (i in 1 until points.size) total += kotlin.math.sqrt(dist2(points[i - 1], points[i]))
-        return total
-    }
 
     private fun dist2(a: StrokePoint, b: StrokePoint): Float {
         val dx = a.x - b.x

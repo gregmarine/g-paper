@@ -33,6 +33,7 @@ import com.symmetricalpalmtree.gpaper.core.model.OrientedBox
 import com.symmetricalpalmtree.gpaper.core.model.Selection
 import com.symmetricalpalmtree.gpaper.core.model.SelectionMove
 import com.symmetricalpalmtree.gpaper.core.model.Stroke
+import com.symmetricalpalmtree.gpaper.core.model.StrokePoint
 import com.symmetricalpalmtree.gpaper.core.model.StrokeStyle
 import com.symmetricalpalmtree.gpaper.core.render.ContentRenderer
 import com.symmetricalpalmtree.gpaper.core.render.HitTarget
@@ -122,6 +123,11 @@ class MainActivity : Activity() {
     /** Which of the raster page's two tools is armed — the pencil unless the pen is. */
     private var rasterPenArmed = false
 
+    /** Sketch's marker widths, 1 to 10 mm at 300 ppi; the armed one, or none. */
+    private val rasterMarkers = floatArrayOf(35.4f, 59.1f, 118.1f, 11.8f)
+    private var rasterMarker = -1
+    private val rasterPencilArmed: Boolean get() = !rasterPenArmed && rasterMarker < 0
+
     /** ARGB of shade level [level] — a grey of `level × 0x11` in all three channels. */
     private fun shadeColor(level: Int): Int {
         val v = level * 0x11
@@ -144,7 +150,8 @@ class MainActivity : Activity() {
 
     /** What is actually under the hand on the raster page — pencil or gel pen. */
     private fun rasterToolSummary(): String =
-        if (rasterPenArmed) "PEN ${leadLabel(rasterPenWidthPx)} black (ink)"
+        if (rasterMarker >= 0) "MARKER ${leadLabel(rasterMarkers[rasterMarker])} black (marker)"
+        else if (rasterPenArmed) "PEN ${leadLabel(rasterPenWidthPx)} black (ink)"
         else "PENCIL ${rasterPencilSummary()} (graphite)"
 
     /**
@@ -155,7 +162,11 @@ class MainActivity : Activity() {
      * the firmware on Ratta, so a switch takes on the very next mark.
      */
     private fun applyRasterTool() {
-        if (rasterPenArmed) {
+        if (rasterMarker >= 0) {
+            paper.penStyle = StrokeStyle.MARKER
+            paper.penWidth = rasterMarkers[rasterMarker]
+            paper.penColor = Color.BLACK
+        } else if (rasterPenArmed) {
             paper.penStyle = StrokeStyle.PEN
             paper.penWidth = rasterPenWidthPx
             paper.penColor = Color.BLACK
@@ -486,6 +497,7 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(root)
+        if (intent.getBooleanExtra("markers", false)) window.decorView.postDelayed({ drawTestMarkers() }, 1500)
         refreshStatus()
     }
 
@@ -776,6 +788,29 @@ class MainActivity : Activity() {
         refreshStatus()
     }
 
+    /**
+     * `am start … --ez markers true`: marker strokes of known points on the raster page, for a
+     * look at their shape where a pen cannot be injected (Supernote).
+     */
+    private fun drawTestMarkers() {
+        if (!rasterMode) toggleRaster()
+        fun mark(width: Float, vararg xy: Float) = Stroke(
+            id = java.util.UUID.randomUUID().toString(), width = width, color = Color.BLACK, style = StrokeStyle.MARKER,
+            points = xy.toList().chunked(2).flatMapIndexed { i, (x, y) ->
+                if (i == 0) listOf(StrokePoint(x, y)) else (1..40).map { t ->
+                    val x0 = xy[i * 2 - 2]; val y0 = xy[i * 2 - 1]
+                    StrokePoint(x0 + (x - x0) * t / 40, y0 + (y - y0) * t / 40)
+                }
+            },
+        )
+        val w = 35.4f
+        paper.addStrokes(listOf(
+            mark(w, 200f, 200f, 700f, 200f), mark(w, 200f, 350f, 600f, 600f), mark(w, 850f, 200f, 860f, 700f),
+            mark(w, 1000f, 700f, 1250f, 250f), mark(w, 200f, 750f), mark(w, 350f, 750f, 360f, 755f), mark(w, 500f, 750f, 525f, 752f),
+            mark(118.1f, 250f, 1000f, 700f, 1150f), mark(w, 900f, 900f, 960f, 860f, 1010f, 900f, 1020f, 1000f, 900f, 1100f),
+        ))
+    }
+
     private fun applyModeChrome() {
         styleButton(rasterButton, selected = rasterMode)
         styleButton(rasterPenButton, selected = rasterPenArmed)
@@ -1039,6 +1074,7 @@ class MainActivity : Activity() {
     private lateinit var rasterButton: TextView
     private lateinit var directButton: TextView
     private lateinit var rasterPenButton: TextView
+    private lateinit var rasterMarkerButton: TextView
     private var transformLocked = false
 
     /** Chrome that belongs to a stroke page only — hidden while the page is pixels
@@ -1168,8 +1204,23 @@ class MainActivity : Activity() {
         rasterPenButton = toolbarButton("Pen (ink)") { }
         rasterPenButton.setOnClickListener {
             rasterPenArmed = !rasterPenArmed
+            rasterMarker = -1
+            styleButton(rasterMarkerButton, selected = false)
             applyRasterTool()
             styleButton(rasterPenButton, selected = rasterPenArmed)
+            lastEvent = "raster tool: ${rasterToolSummary()}"
+            refreshStatus()
+        }
+
+        // The marker: the first tap arms it, each one after steps its width; Pen puts it away.
+        rasterMarkerButton = toolbarButton("Marker") { }
+        rasterMarkerButton.setOnClickListener {
+            rasterMarker = (rasterMarker + 1) % rasterMarkers.size
+            rasterPenArmed = false
+            applyRasterTool()
+            styleButton(rasterPenButton, selected = false)
+            styleButton(rasterMarkerButton, selected = true)
+            rasterMarkerButton.text = "Marker ${leadLabel(rasterMarkers[rasterMarker])}"
             lastEvent = "raster tool: ${rasterToolSummary()}"
             refreshStatus()
         }
@@ -1187,7 +1238,7 @@ class MainActivity : Activity() {
         val shadeButton = toolbarButton("Shade $rasterShade ${shadeHex(rasterShade)}") { }
         shadeButton.setOnClickListener {
             rasterShadeIndex = (rasterShadeIndex + 1) % rasterShadeLevels.size
-            if (!rasterPenArmed) paper.penColor = shadeColor(rasterShade)
+            if (rasterPencilArmed) paper.penColor = shadeColor(rasterShade)
             shadeButton.text = "Shade $rasterShade ${shadeHex(rasterShade)}"
             lastEvent = "pencil ${rasterPencilSummary()}" +
                 (if (rasterPenArmed) " (pen armed — takes effect when the pencil returns)" else "")
@@ -1197,7 +1248,7 @@ class MainActivity : Activity() {
         val leadButton = toolbarButton("Lead ${leadLabel(rasterLead)}") { }
         leadButton.setOnClickListener {
             rasterLeadIndex = (rasterLeadIndex + 1) % rasterLeads.size
-            if (!rasterPenArmed) paper.penWidth = rasterLead
+            if (rasterPencilArmed) paper.penWidth = rasterLead
             leadButton.text = "Lead ${leadLabel(rasterLead)}"
             lastEvent = "pencil ${rasterPencilSummary()}" +
                 (if (rasterPenArmed) " (pen armed — takes effect when the pencil returns)" else "")
@@ -1209,11 +1260,11 @@ class MainActivity : Activity() {
             smartLassoButton, scribbleButton, transformButton, lockButton, directButton,
         )
         rasterOnlyButtons += listOf(
-            rasterPenButton, shadeButton, leadButton, undoButton, redoButton, swapPageButton,
+            rasterPenButton, rasterMarkerButton, shadeButton, leadButton, undoButton, redoButton, swapPageButton,
             dumpButton, sheetButton,
         )
 
-        for (b in listOf(penButton, eraserButton, lassoButton, menusButton, styleButton, widthButton, colorButton, smartLassoButton, scribbleButton, clearButton, transformButton, lockButton, directButton, rasterButton, rasterPenButton, shadeButton, leadButton, undoButton, redoButton, swapPageButton, dumpButton, sheetButton, notesButton)) {
+        for (b in listOf(penButton, eraserButton, lassoButton, menusButton, styleButton, widthButton, colorButton, smartLassoButton, scribbleButton, clearButton, transformButton, lockButton, directButton, rasterButton, rasterPenButton, rasterMarkerButton, shadeButton, leadButton, undoButton, redoButton, swapPageButton, dumpButton, sheetButton, notesButton)) {
             bar.addView(b, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = dp(6) })
@@ -1311,7 +1362,7 @@ class MainActivity : Activity() {
         val head = if (rasterMode) {
             // Which of the two tools is armed, because on a two-raster page that is also
             // which raster the next mark lands on — and whether the rubber will take it.
-            val armed = if (rasterPenArmed) "PEN/ink" else "PENCIL/graphite"
+            val armed = if (rasterMarker >= 0) "MARKER/marker" else if (rasterPenArmed) "PEN/ink" else "PENCIL/graphite"
             "engine:${paper.engineId} · RASTER $armed · undo:$rasterCursor/${rasterHistory.size} · " +
                 "penLifts:$penLifts · raw:$rawEvents"
         } else {
