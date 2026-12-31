@@ -159,6 +159,8 @@ Drawn by the window, as any pen but the even one is today: "unbearable" lag, in 
 - **Test 21, guides and a page template in Sketch, 2026-12-31**: passed on every point.
 - **Test 22, page turns, sleep and wake, leaving and returning, 2026-12-31**: passed; the pen is live from the first stroke each time.
 - **Test 23, hidden toolbars, copy page and paste ink, 2026-12-31**: passed. The Sketch walk is complete.
+- **Test 24, the landing trim on the Nomad, 2026-12-31** (the demo's raster page, leads 1.2 and 4 px): passed. Letters whole, clean
+  starts, the pencil he is used to, nothing changes at the lift.
 - **MINI's pen lands firm**: the first sample of a written stroke reads 0.27 to 0.57, and only light shading starts under 0.1.
 - The start of small curved letters was missing in both, and in Sketch: `GraphiteGrain`'s landing trim, not the device. It now
   scales with the lead's width.
